@@ -77,45 +77,45 @@ module bus (
 
     if (imem0_in.mem_valid & ~|(ITIM_BASE ^ (imem0_in.mem_addr & ITIM_MASK))) begin
       itim0_in          = imem0_in;
-      itim0_in.mem_addr = imem0_in.mem_addr - ITIM_BASE;
+      itim0_in.mem_addr = imem0_in.mem_addr & ~ITIM_BASE;
       itim0_rev         = 0;
     end
     else if (dmem0_in.mem_valid & ~|(ITIM_BASE ^ (dmem0_in.mem_addr & ITIM_MASK))) begin
       itim0_in          = dmem0_in;
-      itim0_in.mem_addr = dmem0_in.mem_addr - ITIM_BASE;
+      itim0_in.mem_addr = dmem0_in.mem_addr & ~ITIM_BASE;
       itim0_rev         = 1;
     end
 
     if (imem1_in.mem_valid & ~|(ITIM_BASE ^ (imem1_in.mem_addr & ITIM_MASK))) begin
       itim1_in          = imem1_in;
-      itim1_in.mem_addr = imem1_in.mem_addr - ITIM_BASE;
+      itim1_in.mem_addr = imem1_in.mem_addr & ~ITIM_BASE;
       itim1_rev         = 0;
     end
     else if (dmem1_in.mem_valid & ~|(ITIM_BASE ^ (dmem1_in.mem_addr & ITIM_MASK))) begin
       itim1_in          = dmem1_in;
-      itim1_in.mem_addr = dmem1_in.mem_addr - ITIM_BASE;
+      itim1_in.mem_addr = dmem1_in.mem_addr & ~ITIM_BASE;
       itim1_rev         = 1;
     end
 
     if (imem0_in.mem_valid & ~|(DTIM_BASE ^ (imem0_in.mem_addr & DTIM_MASK))) begin
       dtim0_in          = imem0_in;
-      dtim0_in.mem_addr = imem0_in.mem_addr - DTIM_BASE;
+      dtim0_in.mem_addr = imem0_in.mem_addr & ~DTIM_BASE;
       dtim0_rev         = 1;
     end
     else if (dmem0_in.mem_valid & ~|(DTIM_BASE ^ (dmem0_in.mem_addr & DTIM_MASK))) begin
       dtim0_in          = dmem0_in;
-      dtim0_in.mem_addr = dmem0_in.mem_addr - DTIM_BASE;
+      dtim0_in.mem_addr = dmem0_in.mem_addr & ~DTIM_BASE;
       dtim0_rev         = 0;
     end
 
     if (imem1_in.mem_valid & ~|(DTIM_BASE ^ (imem1_in.mem_addr & DTIM_MASK))) begin
       dtim1_in          = imem1_in;
-      dtim1_in.mem_addr = imem1_in.mem_addr - DTIM_BASE;
+      dtim1_in.mem_addr = imem1_in.mem_addr & ~DTIM_BASE;
       dtim1_rev         = 1;
     end
     else if (dmem1_in.mem_valid & ~|(DTIM_BASE ^ (dmem1_in.mem_addr & DTIM_MASK))) begin
       dtim1_in          = dmem1_in;
-      dtim1_in.mem_addr = dmem1_in.mem_addr - DTIM_BASE;
+      dtim1_in.mem_addr = dmem1_in.mem_addr & ~DTIM_BASE;
       dtim1_rev         = 0;
     end
 
