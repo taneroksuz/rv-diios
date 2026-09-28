@@ -37,27 +37,21 @@ read_verilog -sv ../../verilog/rtl/spi.sv
 read_verilog -sv ../../verilog/rtl/uart_rx.sv
 read_verilog -sv ../../verilog/rtl/uart_tx.sv
 read_verilog -sv ../../verilog/rtl/soc.sv
-read_verilog -sv dram.sv
+read_verilog -sv ddr2.sv
 read_verilog -sv top.sv
 
 set_part xc7a100tcsg324-1
 set_property board_part digilentinc.com:nexys4_ddr:part0:1.1 [current_project]
 
 read_xdc top.xdc
-read_xdc ip/mig/mig.xdc
+read_xdc ddr2.xdc
 
-add_files ip/mig/mig_a.prj
-
-read_ip ip/mig/mig.xci
 read_ip ip/pll/pll.xci
 
-generate_target all [get_ips mig]
 generate_target all [get_ips pll]
 
-set_property GENERATE_SYNTH_CHECKPOINT true [get_files ip/mig/mig.xci]
 set_property GENERATE_SYNTH_CHECKPOINT true [get_files ip/pll/pll.xci]
 
-synth_ip [get_ips mig]
 synth_ip [get_ips pll]
 
 synth_design -top top
