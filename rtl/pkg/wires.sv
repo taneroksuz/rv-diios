@@ -195,6 +195,7 @@ package wires;
     logic [31:0] rdata1;
     logic [31:0] rdata2;
     logic [0:0]  enable;
+    logic [0:0]  clear;
     div_op_type  div_op;
   } div_in_type;
 

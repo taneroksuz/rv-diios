@@ -142,6 +142,10 @@ module div (
       end
     endcase
 
+    if (div_in.clear == 1) begin
+      v.counter = 0;
+    end
+
     rin = v;
 
   end

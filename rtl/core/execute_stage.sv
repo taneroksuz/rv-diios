@@ -312,6 +312,9 @@ module execute_stage (
       v.calc1 = init_calculation;
     end
 
+    div_in.clear = ~(v.calc0.op.division | v.calc1.op.division) | d.e.calc0.op.exception | d.e.calc0.op.mret |
+        csr_out.trap | csr_out.mret | clear;
+
     if ((v.stall | a.m.stall) == 1) begin
       v.calc0.op   = init_operation;
       v.calc1.op   = init_operation;
