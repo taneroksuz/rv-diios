@@ -1,66 +1,83 @@
-default: simulate
+export BASEDIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
-export VERILATOR ?= verilator
-export VERIBLE ?= verible
-export PYTHON ?= python3
-export SERIAL ?= /dev/ttyUSB0
-export BASEDIR ?= $(shell dirname $(realpath $(firstword $(MAKEFILE_LIST))))
-export BENCHMARK ?= benchmark
+# programs
+export BENCHMARK ?= $(BASEDIR)/benchmark
+export RISCV     ?= riscv-none-elf-
+export ARCH      ?= rv32imcb_zicsr_zifencei
+export ABI       ?= ilp32
+export PROGRAM   ?= coremark
 
-export QUARTUS ?= quartus
-export VIVADO ?= vivado
+# simulation
+export MAXTIME   ?= 10000000
+export DUMP      ?= 0
 
-export JTAGCONFIG ?= jtagconfig
+# fpga
+export SYNTHESIS ?= 0
 
-export XVLOG ?= xvlog
-export XELAB ?= xelab
-export XSIM ?= xsim
-export VLIB ?= vlib
-export VLOG ?= vlog
-export VSIM ?= vsim
-
-export SYNTHESIS ?= 0# "1" on, "0" off
-
-export PROGRAM ?= coremark
+# serial upload
+export SERIAL    ?= /dev/ttyUSB0
 export SRAM_SIZE ?= 0x80000
 
-export RISCV ?= riscv-none-elf-
-export ARCH ?= rv32imcb_zicsr_zifencei
-export ABI ?= ilp32
+# tool commands
+export PYTHON     ?= python3
+export VERILATOR  ?= verilator
+export VLIB       ?= vlib
+export VLOG       ?= vlog
+export VSIM       ?= vsim
+export XVLOG      ?= xvlog
+export XELAB      ?= xelab
+export XSIM       ?= xsim
+export QUARTUS    ?= quartus
+export JTAGCONFIG ?= jtagconfig
+export VIVADO     ?= vivado
+export VERIBLE    ?= verible
 
-export MAXTIME ?= 10000000
-export DUMP ?= 0# "1" on, "0" off
+BUILD := $(BASEDIR)/build
 
-compile:
-	benchmark/riscv-tests.sh
-	benchmark/coremark.sh
-	benchmark/whetstone.sh
-	benchmark/free-rtos.sh
-	benchmark/isa.sh
-	benchmark/rom.sh
+.DEFAULT_GOAL := help
+.PHONY: help programs verilator vsim xsim quartus vivado upload format tools clean
 
-parse:
-	check/run.sh
+help:
+	@echo "usage: make <target> [VARIABLE=value ...]"
+	@echo
+	@echo "targets:"
+	@echo "  programs    compile ISA tests and benchmarks into build/riscv and build/dump"
+	@echo "  verilator   simulate PROGRAM with Verilator (also vsim, xsim)"
+	@echo "  quartus     program the Altera board, synthesize first with SYNTHESIS=1"
+	@echo "  vivado      program the Xilinx board, synthesize first with SYNTHESIS=1"
+	@echo "  upload      send PROGRAM over SERIAL to the boot loader of the board"
+	@echo "  format      format all SystemVerilog sources with verible"
+	@echo "  tools       install the RISC-V toolchain, Verilator and verible (sudo)"
+	@echo "  clean       remove build/"
+	@echo
+	@echo "variables:"
+	@echo "  PROGRAM=$(PROGRAM)  prefix of the programs to simulate, e.g. rv32ui, kernel, dhrystone"
+	@echo "  MAXTIME=$(MAXTIME)  simulation limit in clock cycles"
+	@echo "  DUMP=$(DUMP)  1 writes waveforms and register, CSR and memory traces"
+	@echo "  ARCH=$(ARCH)  ABI=$(ABI)  RISCV=$(RISCV)  BENCHMARK=$(BENCHMARK)"
+	@echo "  SYNTHESIS=$(SYNTHESIS)  SERIAL=$(SERIAL)  SRAM_SIZE=$(SRAM_SIZE)"
 
-verilator:
-	sim/verilator/run.sh
+programs:
+	$(MAKE) -C $(BENCHMARK) LD_DIR=$(BASEDIR)/sw OUT_DIR=$(BUILD)
 
-vsim:
-	sim/vsim/run.sh
+verilator vsim xsim: programs
+	$(BASEDIR)/sim/run.sh $@
 
-xsim:
-	sim/xsim/run.sh
+quartus vivado:
+	$(BASEDIR)/fpga/$@/run.sh
 
-quartus:
-	fpga/quartus/run.sh
+upload: programs
+	@mkdir -p $(BUILD)/upload
+	$(RISCV)objcopy -O binary $(BUILD)/riscv/$(PROGRAM).riscv $(BUILD)/upload/$(PROGRAM).bin
+	$(PYTHON) $(BASEDIR)/scripts/transfer.py $(SERIAL) $(BUILD)/upload/$(PROGRAM).bin $(SRAM_SIZE)
 
-vivado:
-	fpga/vivado/run.sh
+format:
+	$(BASEDIR)/scripts/format.sh
 
-program:
-	serial/transfer.sh
+tools:
+	$(BASEDIR)/scripts/install-riscv.sh
+	$(BASEDIR)/scripts/install-verible.sh
+	$(BASEDIR)/scripts/install-verilator.sh
 
-tool:
-	tools/install-riscv.sh
-	tools/install-verible.sh
-	tools/install-verilator.sh
+clean:
+	rm -rf $(BUILD)

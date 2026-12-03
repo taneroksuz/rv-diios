@@ -14,46 +14,14 @@ if {[project_exists $proj]} {
 
 set_global_assignment -name TOP_LEVEL_ENTITY top
 set_global_assignment -name IP_FILE pll.ip
+source ../rtl_files.tcl
+
+remove_all_global_assignments -name SYSTEMVERILOG_FILE
 set_global_assignment -name SYSTEMVERILOG_FILE top.sv
-set_global_assignment -name SYSTEMVERILOG_FILE configure.sv
 set_global_assignment -name SYSTEMVERILOG_FILE sdram.sv
-set_global_assignment -name SYSTEMVERILOG_FILE tim.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/constants.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/functions.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/wires.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/bit_alu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/btac.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/alu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/agu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/bcu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/lsu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/csr_alu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/mul.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/div.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/compress.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/base.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/register.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/csr.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/buffer.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/hazard.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/forwarding.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/fetch_stage.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/decode_stage.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/issue_stage.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/execute_stage.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/memory_stage.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/writeback_stage.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/arbiter.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/bridge.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/bus.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/cdc.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/clint.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/cpu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/rom.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/spi.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/uart_rx.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/uart_tx.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../verilog/rtl/soc.sv
+foreach file [rtl_files] {
+    set_global_assignment -name SYSTEMVERILOG_FILE $file
+}
 set_global_assignment -name SDC_FILE top.sdc
 
 set_global_assignment -name FAMILY "Agilex 3"

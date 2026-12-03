@@ -1,66 +1,177 @@
 # RV-DIIOS (RISC-V Dual-Issue In-Order Superscalar)
 
-This cpu is 6-stage dual-issue in-order superscalar processor.
+A 6-stage dual-issue in-order superscalar RV32IMCB processor with a small SoC for simulation and FPGA boards.
 
-## SPECIFICATIONS
+## Specification
 
 ### Architecture
-- RV32-IMCB
+- RV32IMCB (Zba, Zbb, Zbs), Zicsr, Zifencei, machine mode
 - Fast multiplication unit
 - Slow division unit
 - Branch target cache with bimodal branch predictor
 ### Memory
 - Harvard bus architecture
-- Instruction and Data Tightly Integrated Memory
+- Instruction and data tightly integrated memories (ITIM, DTIM)
 ### Peripheral
-- UART
-- Baudrate 115200
-- Start Bit
-- Stop Bit
-- 8 Data Bits
-- No Parity Bit
+- UART, 115200 baud, 8 data bits, no parity, 1 stop bit
+- CLINT with `mtime` and `mtimecmp`
+- SPI
 
-## TOOLS
+## Repository layout
 
-The installation scripts of necessary tools are located in directory **tools**. These scripts need **root** permission in order to install packages and tools for simulation and testcase generation.
+```
+rv-diios/
+├── Makefile              entry point for every task, run `make` for help
+├── README.md
+├── benchmark/            submodule cpu-benchmark: ISA tests, benchmarks, FreeRTOS test
+├── rtl/                  synthesizable SystemVerilog
+│   ├── files.f           source list in compile order, shared by all tools
+│   ├── configure.sv      configuration for simulation (memory map, sizes, options)
+│   ├── pkg/              packages: constants, functions, wires
+│   ├── core/             the processor, top module cpu.sv
+│   └── soc/              system around it, top module soc.sv: bus, ITIM, DTIM, ROM, CLINT, UART, SPI, bridge
+├── tb/
+│   ├── testbench.sv      simulation top: clock, reset, tohost check, traces
+│   └── ram.sv            external memory model, loaded from ram.dat
+├── sw/                   startup and linker files used to build the programs
+│   ├── startup.S         start-up of bare-metal programs
+│   ├── crt.S             start-up of FreeRTOS programs
+│   ├── linker.ld         memory layout of the programs
+│   └── rom.S, rom.ld     boot loader in the on-chip ROM
+├── sim/
+│   ├── run.sh            simulation driver for Verilator, Questa/ModelSim and xsim
+│   └── xsim.tcl          waveform settings of xsim
+├── fpga/
+│   ├── rtl_files.tcl     reads rtl/files.f for the FPGA tools
+│   ├── quartus/          Altera Agilex 3 (A3CZ135BB18AE7S): top, SDRAM controller, pins, timing
+│   └── vivado/           Xilinx Nexys 4 DDR (xc7a100t): top, DDR2 controller, pins, PLL
+├── scripts/
+│   ├── install-*.sh      installers of the RISC-V toolchain, Verilator and verible
+│   ├── format.sh         verible formatting of all SystemVerilog files
+│   ├── transfer.py       serial upload of a program to the boot loader
+│   ├── bin2dat.py        memory image for the simulation (ram.dat)
+│   ├── bin2coe.py, bin2hex.py, bin2mif.py   memory images for FPGA tools
+│   ├── rom2sv.py         converts build/bin/rom.bin into the case table of rtl/soc/rom.sv
+│   └── compare.py        compares two register or memory trace files
+└── build/                everything generated (ignored by git)
+    ├── riscv/, dump/     compiled programs and their disassembly
+    ├── bin/rom.bin       boot loader image
+    └── sim/<tool>/       simulator work directory and per-program output
+```
 
-## USAGE
+## Quick start
 
-1. Clone the repository:
 ```console
 git clone --recurse-submodules https://github.com/taneroksuz/rv-diios.git
+cd rv-diios
+make tools            # once: RISC-V GCC, Verilator, verible (needs sudo)
+make verilator        # compile the programs and simulate CoreMark
 ```
 
-2. Install necessary tools for compilation and simulation:
+`make` without a target prints all targets and the current settings.
+
+## Make targets
+
+| Target      | Action                                                                     |
+|-------------|----------------------------------------------------------------------------|
+| `programs`  | compile ISA tests, benchmarks, FreeRTOS test and boot loader into `build/` |
+| `verilator` | compile the programs if needed, then simulate `PROGRAM` with Verilator     |
+| `vsim`      | the same with Questa/ModelSim                                              |
+| `xsim`      | the same with the Vivado simulator                                         |
+| `quartus`   | program the Altera board, synthesize first when `SYNTHESIS=1`              |
+| `vivado`    | program the Xilinx board, synthesize first when `SYNTHESIS=1`              |
+| `upload`    | send `PROGRAM` over `SERIAL` to the boot loader running on the board       |
+| `format`    | format all SystemVerilog files with verible                                |
+| `tools`     | install the RISC-V toolchain, Verilator and verible                        |
+| `clean`     | remove `build/`                                                            |
+
+| Variable    | Default                     | Meaning                                                      |
+|-------------|-----------------------------|--------------------------------------------------------------|
+| `PROGRAM`   | `coremark`                  | name prefix of the programs to simulate or upload            |
+| `MAXTIME`   | `10000000`                  | simulation limit in clock cycles                             |
+| `DUMP`      | `0`                         | `1` writes waveforms and register, CSR and memory traces     |
+| `ARCH`      | `rv32imcb_zicsr_zifencei` | `-march` of the programs, selects the ISA tests too          |
+| `ABI`       | `ilp32`                     | `-mabi` of the programs                                      |
+| `RISCV`     | `riscv-none-elf-`           | toolchain prefix                                             |
+| `BENCHMARK` | `benchmark`                 | cpu-benchmark checkout used to build the programs            |
+| `SYNTHESIS` | `0`                         | `1` runs synthesis before programming the FPGA               |
+| `SERIAL`    | `/dev/ttyUSB0`              | serial port of the board                                     |
+| `SRAM_SIZE` | `0x80000`                   | number of bytes the boot loader receives                     |
+
+Tool commands can be overridden too, e.g. `make verilator VERILATOR=/opt/verilator/bin/verilator`.
+
+## Simulation
+
 ```console
-make tool
+make verilator                     # CoreMark
+make verilator PROGRAM=dhrystone
+make verilator PROGRAM=kernel      # all integer kernels
+make verilator PROGRAM=rv32ui      # all base ISA tests
+make verilator PROGRAM=            # every program
+make verilator PROGRAM=sort DUMP=1 MAXTIME=1000000
 ```
 
-3. Compile some benchmarks:
+`PROGRAM` selects every file in `build/riscv/` whose name starts with it; the
+boot loader `rom` is only simulated when it is named. The model is built once,
+then each program is loaded into the memory model and runs until it writes to
+`tohost` or `MAXTIME` cycles have passed. A program passes when it writes `1`
+(the riscv-tests convention, see `benchmark/README.md`). The run ends with a
+summary and fails when a program failed:
+
+```
+=== summary: 12 passed, 0 failed, 30 seconds
+```
+
+Console output, the memory image and, with `DUMP=1`, the waveform
+(`.fst`, `.wlf` or `.wdb`) and the register (`.reg`), CSR (`.csr`) and memory
+(`.mem`) traces are written to `build/sim/<tool>/output/`. Waveforms of
+Verilator need `liblz4-dev`, which `make tools` installs.
+
+The programs are listed in `benchmark/README.md`: ISA tests `rv32*`, integer
+kernels `kernel-*`, `coremark`, `dhrystone` and `freertos`.
+
+## FPGA
+
 ```console
-make compile
+make vivado SYNTHESIS=1            # synthesize, implement and program
+make vivado                        # program the existing bitstream
+make quartus SYNTHESIS=1
 ```
 
-4. Compiled executable files are located in **riscv** and dumped files are located in **dump**. Select an executable and run simulation:
+The FPGA flows read the same `rtl/files.f`. A file in `fpga/<tool>/` with the
+same name as an RTL file replaces it for that board; this is how the
+board-specific `configure.sv` (clock, memory sizes) and `tim.sv` (vendor RAM)
+are selected. On Windows, `fpga/<tool>/run.bat` does the same as `run.sh`.
+
+After programming, the boot loader in the ROM waits for a program on the UART:
+
 ```console
-make verilator PROGRAM=coremark
+make upload PROGRAM=coremark SERIAL=/dev/ttyUSB0
 ```
 
-5. Run simulation with <u>debug</u> feature:
-```console
-make verilator DUMP=1
-```
+## Memory map
 
-6. Run simulation with <u>short period of time</u> (e.g 1us, default 10ms):
-```console
-make verilator MAXTIME=1000
-```
+| Region | Base         | Description                      |
+|--------|--------------|----------------------------------|
+| ROM    | `0x00000000` | boot loader                      |
+| SPI    | `0x00100000` | SPI controller                   |
+| UART   | `0x01000000` | transmit data, `+0x08` interrupt flag |
+| UART   | `0x01000010` | receive data, `+0x08` interrupt flag  |
+| CLINT  | `0x02000000` | `mtimecmp` at `+0x4000`, `mtime` at `+0xBFF8` |
+| ITIM   | `0x10000000` | instruction memory of the running program |
+| DTIM   | `0x20000000` | data memory of the running program |
+| RAM    | `0x80000000` | external memory, programs are loaded here |
+| tohost | `0x90000000` | end of simulation (testbench only) |
 
-7. The simulation results together with <u>debug</u> informations are located in **sim/verilator/output**.
+Sizes and the clock frequencies are set in `rtl/configure.sv` and in the
+`configure.sv` of each FPGA directory.
 
-## BENCHMARKS
+## Results
 
-### Coremark Benchmark
-| Iteration/s/MHz | Iteration |
-| --------------- | --------- |
-|            5.27 |        10 |
+Measured with `make verilator` (rv32imcb_zicsr_zifencei, GCC 15.2, default flags of
+cpu-benchmark, 10 iterations):
+
+| Benchmark | Result |
+|-----------|--------|
+| CoreMark  | 5.453 CoreMark/MHz |
+| Dhrystone | 2.230 DMIPS/MHz |

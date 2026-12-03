@@ -37,7 +37,7 @@ FORMAT_FLAGS=(
   --max_search_states=2000000
 )
 
-SV_FILES=$(find ${BASEDIR} -name "*.sv" | sort)
+SV_FILES=$(find ${BASEDIR}/rtl ${BASEDIR}/tb ${BASEDIR}/fpga -name "*.sv" | sort)
 
 RANGE_RE='s/\[[[:space:]]*([^][?:]*[^][?:[:space:]])[[:space:]]*:[[:space:]]*([^][?:]*[^][?:[:space:]])[[:space:]]*\]/[\1:\2]/g'
 

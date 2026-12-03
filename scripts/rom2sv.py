@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import os
 import sys
 
 def read_binary_file(filename):
@@ -54,7 +55,8 @@ def generate_case_rom(words):
 
 def main():
 
-    filename = '../bin/rom.bin'
+    default = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'bin', 'rom.bin')
+    filename = sys.argv[1] if len(sys.argv) > 1 else default
     
     binary_data = read_binary_file(filename)
     
