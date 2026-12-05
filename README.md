@@ -42,9 +42,18 @@ rv-diios/
 │   ├── run.sh            simulation driver for Verilator, Questa/ModelSim and xsim
 │   └── xsim.tcl          waveform settings of xsim
 ├── fpga/
+│   ├── run.sh, run.ps1   synthesize and program from Linux bash or Windows PowerShell
 │   ├── rtl_files.tcl     reads rtl/files.f for the FPGA tools
-│   ├── quartus/          Altera Agilex 3 (A3CZ135BB18AE7S): top, SDRAM controller, pins, timing
-│   └── vivado/           Xilinx Nexys 4 DDR (xc7a100t): top, DDR2 controller, pins, PLL
+│   ├── quartus/          Altera Agilex 3 (A3CZ135BB18AE7S)
+│   │   ├── rtl/          top, SDRAM controller, board configure.sv and tim.sv
+│   │   ├── constraints/  pins.tcl, top.sdc
+│   │   ├── ip/           PLL
+│   │   └── synthesis.tcl
+│   └── vivado/           Xilinx Nexys 4 DDR (xc7a100t)
+│       ├── rtl/          top, DDR2 controller, board configure.sv and tim.sv
+│       ├── constraints/  top.xdc, ddr2.xdc
+│       ├── ip/           PLL
+│       └── synthesis.tcl, program.tcl
 ├── scripts/
 │   ├── install-*.sh      installers of the RISC-V toolchain, Verilator and verible
 │   ├── format.sh         verible formatting of all SystemVerilog files
@@ -90,7 +99,7 @@ make verilator        # compile the programs and simulate CoreMark
 | `PROGRAM`   | `coremark`                  | name prefix of the programs to simulate or upload            |
 | `MAXTIME`   | `10000000`                  | simulation limit in clock cycles                             |
 | `DUMP`      | `0`                         | `1` writes waveforms and register, CSR and memory traces     |
-| `ARCH`      | `rv32imcb_zicsr_zifencei` | `-march` of the programs, selects the ISA tests too          |
+| `ARCH`      | `rv32imcb_zicsr_zifencei`   | `-march` of the programs, selects the ISA tests too          |
 | `ABI`       | `ilp32`                     | `-mabi` of the programs                                      |
 | `RISCV`     | `riscv-none-elf-`           | toolchain prefix                                             |
 | `BENCHMARK` | `benchmark`                 | cpu-benchmark checkout used to build the programs            |
@@ -132,16 +141,34 @@ kernels `kernel-*`, `coremark`, `dhrystone` and `freertos`.
 
 ## FPGA
 
+From the repository root in Linux bash:
+
 ```console
-make vivado SYNTHESIS=1            # synthesize, implement and program
-make vivado                        # program the existing bitstream
-make quartus SYNTHESIS=1
+fpga/run.sh vivado --synthesis     # synthesize, implement and program
+fpga/run.sh vivado                 # program the existing bitstream
+fpga/run.sh quartus --synthesis
 ```
 
-The FPGA flows read the same `rtl/files.f`. A file in `fpga/<tool>/` with the
-same name as an RTL file replaces it for that board; this is how the
+or in Windows PowerShell:
+
+```console
+.\fpga\run.ps1 vivado -Synthesis
+.\fpga\run.ps1 vivado
+.\fpga\run.ps1 quartus -Synthesis
+```
+
+`make vivado` and `make quartus` (with `SYNTHESIS=1`) call `fpga/run.sh`. The
+scripts work from any directory and write everything they generate (projects,
+IP output, logs, `top.bit`, `top.sof`) to `build/fpga/<tool>/`. The vendor
+tools must be on `PATH`; `VIVADO`, `QUARTUS` and `JTAGCONFIG` override the
+commands and `VIVADO_HW_TARGET` selects the Vivado hardware target. If
+PowerShell refuses to run scripts, use
+`powershell -ExecutionPolicy Bypass -File fpga\run.ps1 vivado`.
+
+The FPGA flows read the same `rtl/files.f`. A file in `fpga/<tool>/rtl/` with
+the same name as an RTL file replaces it for that board; this is how the
 board-specific `configure.sv` (clock, memory sizes) and `tim.sv` (vendor RAM)
-are selected. On Windows, `fpga/<tool>/run.bat` does the same as `run.sh`.
+are selected.
 
 After programming, the boot loader in the ROM waits for a program on the UART:
 
@@ -164,7 +191,7 @@ make upload PROGRAM=coremark SERIAL=/dev/ttyUSB0
 | tohost | `0x90000000` | end of simulation (testbench only) |
 
 Sizes and the clock frequencies are set in `rtl/configure.sv` and in the
-`configure.sv` of each FPGA directory.
+`fpga/<tool>/rtl/configure.sv` of each board.
 
 ## Results
 

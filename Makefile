@@ -64,7 +64,7 @@ verilator vsim xsim: programs
 	$(BASEDIR)/sim/run.sh $@
 
 quartus vivado:
-	$(BASEDIR)/fpga/$@/run.sh
+	$(BASEDIR)/fpga/run.sh $@
 
 upload: programs
 	@mkdir -p $(BUILD)/upload

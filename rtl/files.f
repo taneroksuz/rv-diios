@@ -1,6 +1,6 @@
 # Synthesizable sources in compile order, relative to the repository root.
 # Used by sim/run.sh and the FPGA scripts. A file with the same name in
-# fpga/<tool>/ replaces the entry for that FPGA build.
+# fpga/<tool>/rtl/ replaces the entry for that FPGA build.
 rtl/configure.sv
 rtl/pkg/constants.sv
 rtl/pkg/functions.sv

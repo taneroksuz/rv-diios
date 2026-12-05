@@ -1,9 +1,0 @@
-*
-!.gitignore
-!*.v
-!*.sv
-!*.sh
-!*.ip
-!*.tcl
-!*.sdc
-!*.bat
