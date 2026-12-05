@@ -43,6 +43,7 @@ rv-diios/
 │   └── xsim.tcl          waveform settings of xsim
 ├── fpga/
 │   ├── run.sh, run.ps1   synthesize and program from Linux bash or Windows PowerShell
+│   ├── upload.sh, upload.ps1   send a program to the boot loader from Linux bash or Windows PowerShell
 │   ├── rtl_files.tcl     reads rtl/files.f for the FPGA tools
 │   ├── quartus/          Altera Agilex 3 (A3CZ135BB18AE7S)
 │   │   ├── rtl/          top, SDRAM controller, board configure.sv and tim.sv
@@ -57,7 +58,6 @@ rv-diios/
 ├── scripts/
 │   ├── install-*.sh      installers of the RISC-V toolchain, Verilator and verible
 │   ├── format.sh         verible formatting of all SystemVerilog files
-│   ├── transfer.py       serial upload of a program to the boot loader
 │   ├── bin2dat.py        memory image for the simulation (ram.dat)
 │   ├── bin2coe.py, bin2hex.py, bin2mif.py   memory images for FPGA tools
 │   ├── rom2sv.py         converts build/bin/rom.bin into the case table of rtl/soc/rom.sv
@@ -65,7 +65,9 @@ rv-diios/
 └── build/                everything generated (ignored by git)
     ├── riscv/, dump/     compiled programs and their disassembly
     ├── bin/rom.bin       boot loader image
-    └── sim/<tool>/       simulator work directory and per-program output
+    ├── sim/<tool>/       simulator work directory and per-program output
+    ├── fpga/<tool>/      FPGA project, IP output, logs, top.bit and top.sof
+    └── upload/           flat binaries sent to the boot loader
 ```
 
 ## Quick start
@@ -87,25 +89,19 @@ make verilator        # compile the programs and simulate CoreMark
 | `verilator` | compile the programs if needed, then simulate `PROGRAM` with Verilator     |
 | `vsim`      | the same with Questa/ModelSim                                              |
 | `xsim`      | the same with the Vivado simulator                                         |
-| `quartus`   | program the Altera board, synthesize first when `SYNTHESIS=1`              |
-| `vivado`    | program the Xilinx board, synthesize first when `SYNTHESIS=1`              |
-| `upload`    | send `PROGRAM` over `SERIAL` to the boot loader running on the board       |
 | `format`    | format all SystemVerilog files with verible                                |
 | `tools`     | install the RISC-V toolchain, Verilator and verible                        |
 | `clean`     | remove `build/`                                                            |
 
 | Variable    | Default                     | Meaning                                                      |
 |-------------|-----------------------------|--------------------------------------------------------------|
-| `PROGRAM`   | `coremark`                  | name prefix of the programs to simulate or upload            |
+| `PROGRAM`   | `coremark`                  | name prefix of the programs to simulate                      |
 | `MAXTIME`   | `10000000`                  | simulation limit in clock cycles                             |
 | `DUMP`      | `0`                         | `1` writes waveforms and register, CSR and memory traces     |
 | `ARCH`      | `rv32imcb_zicsr_zifencei`   | `-march` of the programs, selects the ISA tests too          |
 | `ABI`       | `ilp32`                     | `-mabi` of the programs                                      |
 | `RISCV`     | `riscv-none-elf-`           | toolchain prefix                                             |
 | `BENCHMARK` | `benchmark`                 | cpu-benchmark checkout used to build the programs            |
-| `SYNTHESIS` | `0`                         | `1` runs synthesis before programming the FPGA               |
-| `SERIAL`    | `/dev/ttyUSB0`              | serial port of the board                                     |
-| `SRAM_SIZE` | `0x80000`                   | number of bytes the boot loader receives                     |
 
 Tool commands can be overridden too, e.g. `make verilator VERILATOR=/opt/verilator/bin/verilator`.
 
@@ -141,40 +137,48 @@ kernels `kernel-*`, `coremark`, `dhrystone` and `freertos`.
 
 ## FPGA
 
-From the repository root in Linux bash:
+The FPGA scripts are run directly instead of through the Makefile, so they work
+the same way from the repository root in Linux bash and in Windows PowerShell
+(in fact from any directory). Everything they generate goes to `build/`.
+
+Synthesize, implement and program the board, or only program the existing
+bitstream without `--synthesis` / `-Synthesis`:
 
 ```console
-fpga/run.sh vivado --synthesis     # synthesize, implement and program
-fpga/run.sh vivado                 # program the existing bitstream
+fpga/run.sh vivado --synthesis                 # Linux bash
 fpga/run.sh quartus --synthesis
-```
-
-or in Windows PowerShell:
-
-```console
-.\fpga\run.ps1 vivado -Synthesis
-.\fpga\run.ps1 vivado
+.\fpga\run.ps1 vivado -Synthesis               # Windows PowerShell
 .\fpga\run.ps1 quartus -Synthesis
 ```
 
-`make vivado` and `make quartus` (with `SYNTHESIS=1`) call `fpga/run.sh`. The
-scripts work from any directory and write everything they generate (projects,
-IP output, logs, `top.bit`, `top.sof`) to `build/fpga/<tool>/`. The vendor
-tools must be on `PATH`; `VIVADO`, `QUARTUS` and `JTAGCONFIG` override the
-commands and `VIVADO_HW_TARGET` selects the Vivado hardware target. If
-PowerShell refuses to run scripts, use
-`powershell -ExecutionPolicy Bypass -File fpga\run.ps1 vivado`.
+The projects, IP output, logs, `top.bit` and `top.sof` are written to
+`build/fpga/<tool>/`. The vendor tools must be on `PATH`; `VIVADO`, `QUARTUS`
+and `JTAGCONFIG` override the commands and `VIVADO_HW_TARGET` selects the
+Vivado hardware target.
 
 The FPGA flows read the same `rtl/files.f`. A file in `fpga/<tool>/rtl/` with
 the same name as an RTL file replaces it for that board; this is how the
 board-specific `configure.sv` (clock, memory sizes) and `tim.sv` (vendor RAM)
 are selected.
 
-After programming, the boot loader in the ROM waits for a program on the UART:
+After programming, the boot loader in the ROM waits for a program on the UART
+(115200 baud, 8N1). Compile the programs first with `make programs` (on
+Windows e.g. in WSL), then send one:
 
 ```console
-make upload PROGRAM=coremark SERIAL=/dev/ttyUSB0
+fpga/upload.sh --program coremark --serial /dev/ttyUSB0      # Linux bash
+.\fpga\upload.ps1 -Program coremark -Serial COM3             # Windows PowerShell
 ```
+
+Both scripts convert `build/riscv/<program>.riscv` into the same flat binary as
+`objcopy -O binary`, so they need neither the RISC-V toolchain nor Python. They
+send the first `--sram-size` / `-SramSize` bytes (default `0x80000`) with a
+progress bar and then print what the board answers until it has been silent for
+`--timeout` / `-Timeout` seconds (default 120). Without a valid port they list
+the available ones.
+
+If PowerShell refuses to run scripts, start them with
+`powershell -ExecutionPolicy Bypass -File fpga\run.ps1 vivado`.
 
 ## Memory map
 

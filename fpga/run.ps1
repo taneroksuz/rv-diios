@@ -3,9 +3,8 @@
 #
 #   .\fpga\run.ps1 vivado|quartus [-Synthesis]
 #
-# Environment: SYNTHESIS=1 is the same as -Synthesis. VIVADO, QUARTUS and
-# JTAGCONFIG override the tool commands, VIVADO_HW_TARGET selects the Vivado
-# hardware target.
+# Environment: VIVADO, QUARTUS and JTAGCONFIG override the tool commands,
+# VIVADO_HW_TARGET selects the Vivado hardware target.
 
 param(
     [Parameter(Mandatory = $true, Position = 0)]
@@ -23,7 +22,6 @@ function Invoke-Tool {
     }
 }
 
-if ($env:SYNTHESIS -eq "1") { $Synthesis = $true }
 $Vivado     = if ($env:VIVADO)     { $env:VIVADO }     else { "vivado" }
 $Quartus    = if ($env:QUARTUS)    { $env:QUARTUS }    else { "quartus" }
 $JtagConfig = if ($env:JTAGCONFIG) { $env:JTAGCONFIG } else { "jtagconfig" }

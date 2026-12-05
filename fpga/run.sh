@@ -5,9 +5,8 @@
 #
 #   fpga/run.sh vivado|quartus [--synthesis]
 #
-# Environment: SYNTHESIS=1 is the same as --synthesis. VIVADO, QUARTUS and
-# JTAGCONFIG override the tool commands, VIVADO_HW_TARGET selects the Vivado
-# hardware target.
+# Environment: VIVADO, QUARTUS and JTAGCONFIG override the tool commands,
+# VIVADO_HW_TARGET selects the Vivado hardware target.
 
 set -e
 
@@ -23,7 +22,7 @@ case "$TOOL" in
 esac
 shift
 
-SYNTHESIS=${SYNTHESIS:-0}
+SYNTHESIS=0
 for ARG in "$@"; do
   case "$ARG" in
     --synthesis) SYNTHESIS=1 ;;
