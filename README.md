@@ -209,3 +209,30 @@ cpu-benchmark, 10 iterations):
 |-----------|--------|
 | CoreMark  | 5.453 CoreMark/MHz |
 | Dhrystone | 2.230 DMIPS/MHz |
+
+## FPGA resources
+
+Utilization after place and route with `fpga/<tool>/synthesis.tcl` (CPU at
+25 MHz). "Whole design" includes the SoC (bus, CLINT, UART, SPI, ROM, TIM) and
+the external memory controller; "CPU" is the core alone (`soc_comp/cpu_comp`).
+
+Xilinx Nexys 4 DDR (xc7a100tcsg324-1), Vivado 2026.1, worst setup slack 1.244 ns:
+
+| Resource | Whole design | CPU | Device |
+|----------|-------------:|----:|-------:|
+| LUTs | 15,832 | 14,211 | 63,400 |
+| LUTs as memory | 480 | 480 | 19,000 |
+| Registers (FFs) | 6,681 | 4,956 | 126,800 |
+| Block RAM (36 Kb tiles) | 67 | 3 | 135 |
+| DSP48E1 | 4 | 4 | 240 |
+
+Altera Agilex 3 (A3CZ135BB18AE7S), Quartus Prime Pro 26.3, worst setup slack 1.888 ns:
+
+| Resource | Whole design | CPU | Device |
+|----------|-------------:|----:|-------:|
+| ALMs | 10,226 | 8,441 | 45,800 |
+| ALUTs | 15,379 | 12,846 | – |
+| Registers | 8,550 | 7,221 | – |
+| M20K blocks | 134 | 6 | 353 |
+| Block memory bits | 2,158,592 | 61,440 | 7,229,440 |
+| DSP blocks | 2 | 2 | 184 |
