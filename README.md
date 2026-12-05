@@ -152,9 +152,12 @@ fpga/run.sh quartus --synthesis
 ```
 
 The projects, IP output, logs, `top.bit` and `top.sof` are written to
-`build/fpga/<tool>/`. The vendor tools must be on `PATH`; `VIVADO`, `QUARTUS`
-and `JTAGCONFIG` override the commands and `VIVADO_HW_TARGET` selects the
-Vivado hardware target.
+`build/fpga/<tool>/`, or to `FPGA_BUILD` when it is set. Quartus and Vivado
+cannot keep their projects on a network drive, so when `run.ps1` runs from the
+WSL share (`\\wsl.localhost\...` or a drive letter mapped to it) it builds in
+`%LOCALAPPDATA%\<project>\fpga\<tool>\` and prints that directory. The vendor
+tools must be on `PATH`; `VIVADO`, `QUARTUS` and `JTAGCONFIG` override the
+commands and `VIVADO_HW_TARGET` selects the Vivado hardware target.
 
 The FPGA flows read the same `rtl/files.f`. A file in `fpga/<tool>/rtl/` with
 the same name as an RTL file replaces it for that board; this is how the

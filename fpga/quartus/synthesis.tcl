@@ -1,10 +1,15 @@
-# Compiles the project in build/fpga/quartus/ and writes top.sof there.
+# Compiles the project in build/fpga/quartus/, or in FPGA_BUILD when the
+# environment sets it, and writes top.sof there.
 package require ::quartus::project
 package require ::quartus::flow
 
 set tooldir [file dirname [file normalize [info script]]]
 set basedir [file dirname [file dirname $tooldir]]
-set build   [file join $basedir build fpga quartus]
+if {[info exists ::env(FPGA_BUILD)]} {
+    set build [file normalize $::env(FPGA_BUILD)]
+} else {
+    set build [file join $basedir build fpga quartus]
+}
 
 file mkdir $build
 cd $build

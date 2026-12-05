@@ -68,7 +68,9 @@ function Write-Bar([long]$Done, [long]$Total, [Diagnostics.Stopwatch]$Clock) {
     $Rate = if ($Elapsed -gt 0) { $Done / $Elapsed } else { 0 }
     $Eta = if ($Rate -gt 0) { ($Total - $Done) / $Rate } else { 0 }
     $Bar = ("=" * $Filled) + ("-" * ($Width - $Filled))
-    [Console]::Write("`r[{0}] {1,6:F1}% {2}/{3} B {4,7:F0} B/s ETA {5,3:F0}s" -f $Bar, ($Fraction * 100), $Done, $Total, $Rate, $Eta)
+    $Format = "`r[{0}] {1,6:F1}% {2}/{3} B {4,7:F0} B/s ETA {5,3:F0}s"
+    $Line = [string]::Format([Globalization.CultureInfo]::InvariantCulture, $Format, $Bar, ($Fraction * 100), $Done, $Total, $Rate, $Eta)
+    [Console]::Write($Line)
 }
 
 if (-not $Serial) {

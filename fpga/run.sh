@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # Programs the FPGA board, synthesizes first with --synthesis. Runs from any
-# directory; all generated files go to build/fpga/<tool>/.
+# directory; all generated files go to build/fpga/<tool>/, or to FPGA_BUILD
+# when the environment sets it.
 #
 #   fpga/run.sh vivado|quartus [--synthesis]
 #
@@ -35,7 +36,8 @@ QUARTUS=${QUARTUS:-quartus}
 JTAGCONFIG=${JTAGCONFIG:-jtagconfig}
 
 FPGA=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-BUILD=$(dirname "$FPGA")/build/fpga/$TOOL
+BUILD=${FPGA_BUILD:-$(dirname "$FPGA")/build/fpga/$TOOL}
+export FPGA_BUILD=$BUILD
 
 mkdir -p "$BUILD"
 cd "$BUILD"

@@ -1,8 +1,13 @@
-# Programs build/fpga/vivado/top.bit into the first device of the JTAG chain.
+# Programs top.bit of build/fpga/vivado/, or of FPGA_BUILD when the
+# environment sets it, into the first device of the JTAG chain.
 # VIVADO_HW_TARGET selects the hardware target when more than one is present.
 set tooldir [file dirname [file normalize [info script]]]
 set basedir [file dirname [file dirname $tooldir]]
-set bitfile [file join $basedir build fpga vivado top.bit]
+if {[info exists ::env(FPGA_BUILD)]} {
+    set bitfile [file join [file normalize $::env(FPGA_BUILD)] top.bit]
+} else {
+    set bitfile [file join $basedir build fpga vivado top.bit]
+}
 
 if {![file exists $bitfile]} {
     puts "ERROR: $bitfile does not exist, run the synthesis first"

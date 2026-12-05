@@ -1,5 +1,9 @@
 # Programs the FPGA board, synthesizes first with -Synthesis. Runs from any
-# directory; all generated files go to build\fpga\<tool>\.
+# directory; all generated files go to build\fpga\<tool>\. Quartus and Vivado
+# cannot keep their projects on a network drive such as the WSL share
+# \\wsl.localhost\..., so for a checkout there they go to
+# %LOCALAPPDATA%\<project>\fpga\<tool>\ instead. FPGA_BUILD overrides the
+# directory.
 #
 #   .\fpga\run.ps1 vivado|quartus [-Synthesis]
 #
@@ -26,8 +30,26 @@ $Vivado     = if ($env:VIVADO)     { $env:VIVADO }     else { "vivado" }
 $Quartus    = if ($env:QUARTUS)    { $env:QUARTUS }    else { "quartus" }
 $JtagConfig = if ($env:JTAGCONFIG) { $env:JTAGCONFIG } else { "jtagconfig" }
 
-$Fpga  = $PSScriptRoot
-$Build = Join-Path (Split-Path -Parent $Fpga) "build\fpga\$Tool"
+function Test-NetworkPath([string]$Path) {
+    if ($Path.StartsWith("\\")) {
+        return $true
+    }
+    $Drive = New-Object System.IO.DriveInfo ([IO.Path]::GetPathRoot($Path))
+    return $Drive.DriveType -eq [IO.DriveType]::Network
+}
+
+$Fpga  = Convert-Path $PSScriptRoot
+$Root  = Split-Path -Parent $Fpga
+$Build = if ($env:FPGA_BUILD) {
+    $env:FPGA_BUILD
+} elseif (Test-NetworkPath $Root) {
+    Join-Path $env:LOCALAPPDATA "$(Split-Path -Leaf $Root)\fpga\$Tool"
+} else {
+    Join-Path $Root "build\fpga\$Tool"
+}
+$PreviousBuild = $env:FPGA_BUILD
+$env:FPGA_BUILD = $Build
+Write-Host "build directory: $Build"
 
 New-Item -ItemType Directory -Force -Path $Build | Out-Null
 Push-Location $Build
@@ -55,4 +77,5 @@ try {
 }
 finally {
     Pop-Location
+    $env:FPGA_BUILD = $PreviousBuild
 }

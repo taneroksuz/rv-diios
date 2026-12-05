@@ -1,7 +1,12 @@
-# Synthesizes, implements and writes build/fpga/vivado/top.bit.
+# Synthesizes, implements and writes top.bit into build/fpga/vivado/ or into
+# FPGA_BUILD when the environment sets it.
 set tooldir [file dirname [file normalize [info script]]]
 set basedir [file dirname [file dirname $tooldir]]
-set build   [file join $basedir build fpga vivado]
+if {[info exists ::env(FPGA_BUILD)]} {
+    set build [file normalize $::env(FPGA_BUILD)]
+} else {
+    set build [file join $basedir build fpga vivado]
+}
 
 file mkdir $build
 cd $build
