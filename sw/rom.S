@@ -44,12 +44,6 @@ _start:
   li t0, MSTATUS_FS | MSTATUS_XS | MSTATUS_VS
   csrs mstatus, t0
 
-  li t0, MSTATUS_MIE
-  csrs mstatus, t0
-
-  li t0, MIE_MEIE
-  csrs mie, t0
-
   la t0, trap_entry
   csrw mtvec, t0
 
@@ -58,6 +52,12 @@ _start:
 
   la t2, 0
   la t3, SRAM_SIZE
+
+  li t4, MIE_MEIE
+  csrs mie, t4
+
+  li t4, MSTATUS_MIE
+  csrs mstatus, t4
 
 loop:
 
