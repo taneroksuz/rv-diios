@@ -1,9 +1,7 @@
 #include "encoding.h"
 
-#define UART_TX 0x1000000
-#define UART_RX 0x1000010
-#define UART_TX_IRQ 0x1000008
-#define UART_RX_IRQ 0x1000018
+#define UART_DATA 0x1000000
+#define UART_IRQ 0x1000004
 #define SRAM_BASE 0x80000000
 #define SRAM_SIZE 0x80000
 
@@ -55,7 +53,7 @@ _start:
   la t0, trap_entry
   csrw mtvec, t0
 
-  la t0, UART_RX
+  la t0, UART_DATA
   la t1, SRAM_BASE
 
   la t2, 0
@@ -69,17 +67,11 @@ loop:
 
 trap_entry:
 
-  la t5,   UART_RX_IRQ
+  la t5,   UART_IRQ
   lw t6,   0(t5)
   sw zero, 0(t5)
-  la t5,   0x000000FF
 
-  beq t5, t6, copy_firmware
-
-  la t5,   UART_TX_IRQ
-  lw t6,   0(t5)
-  sw zero, 0(t5)
-  la t5,   0x000000FF
+  bnez t6, copy_firmware
 
   mret
 

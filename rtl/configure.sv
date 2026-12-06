@@ -23,7 +23,7 @@ package configure;
   localparam SPI_MASK = 32'hFFF00000;
 
   localparam UART_BASE = 32'h01000000;
-  localparam UART_MASK = 32'hFFFFFFE0;
+  localparam UART_MASK = 32'hFFFFFFF8;
 
   localparam CLINT_BASE = 32'h02000000;
   localparam CLINT_MASK = 32'hFFFF0000;
