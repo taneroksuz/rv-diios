@@ -6,7 +6,8 @@ module agu (
   input  agu_in_type  agu_in,
   output agu_out_type agu_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic [0:0] misalign;
 

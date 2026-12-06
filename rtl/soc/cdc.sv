@@ -12,7 +12,8 @@ module cdc (
   output mem_in_type  dst_mem_in,
   input  mem_out_type dst_mem_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   typedef enum logic [1:0] {
     IDLE,

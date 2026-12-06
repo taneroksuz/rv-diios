@@ -12,7 +12,8 @@ module uart #(
   input               rx,
   output              tx
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam WIDTH = $clog2(CLOCK_RATE + (CLOCK_RATE / 2) + 1);
 

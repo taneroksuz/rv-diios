@@ -24,7 +24,8 @@ module issue_stage (
   output issue_out_type              y,
   output issue_out_type              q
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   issue_reg_type r, rin;
   issue_reg_type v;

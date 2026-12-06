@@ -19,7 +19,8 @@ module top (
   inout  [31:0] DRAM_DQ
 );
 
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic       CLOCK_SDR;
   logic       CLOCK_CPU;

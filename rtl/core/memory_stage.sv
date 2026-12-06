@@ -25,7 +25,8 @@ module memory_stage (
   output memory_out_type           y,
   output memory_out_type           q
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   memory_reg_type r, rin;
   memory_reg_type v;

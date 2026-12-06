@@ -3,7 +3,8 @@ import wires::*;
 
 module testbench ();
 
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic       reset;
   logic       clock;

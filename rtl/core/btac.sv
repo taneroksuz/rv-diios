@@ -1,5 +1,6 @@
 package btac_wires;
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   import configure::*;
 
@@ -43,7 +44,8 @@ module btb (
   input  btb_in_type  btb_in,
   output btb_out_type btb_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam B_DEPTH = $clog2(BTB_DEPTH);
 
@@ -81,7 +83,8 @@ module bht (
   input  bht_in_type  bht_in,
   output bht_out_type bht_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam T_DEPTH = $clog2(BHT_DEPTH);
 
@@ -120,7 +123,8 @@ module btac_ctrl (
   input  bht_out_type  bht_out,
   output bht_in_type   bht_in
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam B_DEPTH = $clog2(BTB_DEPTH);
   localparam T_DEPTH = $clog2(BHT_DEPTH);
@@ -374,7 +378,8 @@ module btac (
   input  btac_in_type  btac_in,
   output btac_out_type btac_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   generate
 

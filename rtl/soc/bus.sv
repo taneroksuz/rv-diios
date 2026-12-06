@@ -32,7 +32,8 @@ module bus (
   output mem_in_type  clint_in,
   output mem_in_type  uart_in
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   mem_in_type bridge_in;
   mem_in_type ibridge0_in;

@@ -6,7 +6,8 @@ module mul (
   input  mul_in_type  mul_in,
   output mul_out_type mul_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic signed [32:0] op1;
   logic signed [32:0] op2;

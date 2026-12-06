@@ -16,7 +16,8 @@ module sdram_ctrl (
   output logic        [ 3:0] sdram_dqm,
   inout  wire         [31:0] sdram_dq
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam COLSTART = 0;
   localparam COLSIZE  = 9;
@@ -289,7 +290,8 @@ module sdram (
   output logic        [ 3:0] sdram_dqm,
   inout  wire         [31:0] sdram_dq
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic [1:0] sdram_reset = 0;
 

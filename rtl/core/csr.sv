@@ -13,7 +13,8 @@ module csr (
   input  logic                 [ 0:0] mtip,
   input  logic                 [63:0] mtime
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   csr_machine_reg_type csr_machine_reg;
 

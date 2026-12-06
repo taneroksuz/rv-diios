@@ -6,7 +6,8 @@ module div (
   input  div_in_type  div_in,
   output div_out_type div_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   div_reg_type r, rin;
   div_reg_type v;

@@ -5,7 +5,8 @@ module base (
   input  base_in_type  base_in,
   output base_out_type base_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic [31:0] instr;
 

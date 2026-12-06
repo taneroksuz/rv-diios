@@ -21,7 +21,8 @@ module decode_stage (
   output decode_out_type   y,
   output decode_out_type   q
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   decode_reg_type r, rin;
   decode_reg_type v;

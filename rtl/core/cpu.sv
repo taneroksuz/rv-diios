@@ -18,7 +18,8 @@ module cpu (
   input  logic        [ 0:0] mtip,
   input  logic        [63:0] mtime
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   alu_in_type                 alu0_in;
   alu_out_type                alu0_out;

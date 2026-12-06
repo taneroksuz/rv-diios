@@ -12,7 +12,8 @@ module clint #(
   output logic               clint_msip,
   output logic               clint_mtip
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam DEPTH = $clog2(CLOCK_RATE);
   localparam FULL  = CLOCK_RATE - 1;

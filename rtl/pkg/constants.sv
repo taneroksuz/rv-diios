@@ -1,5 +1,6 @@
 package constants;
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam [31:0] nop_instr = 32'h00000013;
 

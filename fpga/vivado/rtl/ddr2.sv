@@ -34,7 +34,8 @@ module ddr2_phy (
   inout  wire  [ 1:0] ddr2_dqs_p,
   inout  wire  [ 1:0] ddr2_dqs_n
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic clkfb_out;
   logic clkfb_in;
@@ -390,7 +391,8 @@ module ddr2_ctrl (
   output logic               phase_step,
   input  logic               phase_done
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam INIT_PER = 25000;
   localparam INIT_NOP = 50;
@@ -891,7 +893,8 @@ module ddr2 (
   inout  wire         [ 1:0] ddr2_dqs_n,
   output logic               ddr2_complete
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic clock_mem;
   logic reset_mem;

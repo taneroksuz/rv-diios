@@ -24,7 +24,8 @@ module top (
   inout  [ 1:0] ddr2_dqs_n
 );
 
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic       CLOCK_DDR;
   logic       CLOCK_CPU;

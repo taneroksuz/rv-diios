@@ -1,5 +1,6 @@
 package hazard_wires;
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   import configure::*;
   import wires::*;
@@ -34,7 +35,8 @@ module hazard_reg (
   input  hazard_reg_in_type  hazard_reg_in,
   output hazard_reg_out_type hazard_reg_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam DEPTH = $clog2(HAZARD_DEPTH);
 
@@ -66,7 +68,8 @@ module hazard_ctrl (
   input  hazard_reg_out_type hazard_reg_out,
   output hazard_reg_in_type  hazard_reg_in
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam DEPTH = $clog2(HAZARD_DEPTH);
   localparam TOTAL = 2 * (HAZARD_DEPTH - 2);
@@ -266,7 +269,8 @@ module hazard (
   input  hazard_in_type  hazard_in,
   output hazard_out_type hazard_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   hazard_reg_in_type  hazard_reg_in;
   hazard_reg_out_type hazard_reg_out;

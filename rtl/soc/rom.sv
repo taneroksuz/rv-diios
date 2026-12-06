@@ -7,7 +7,8 @@ module rom (
   input  mem_in_type  rom_in,
   output mem_out_type rom_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic [31:0] rdata;
   logic [ 0:0] ready;

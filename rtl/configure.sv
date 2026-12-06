@@ -1,5 +1,6 @@
 package configure;
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam HARDWARE = 0;
 

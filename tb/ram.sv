@@ -7,7 +7,8 @@ module ram (
   input  mem_in_type  ram_in,
   output mem_out_type ram_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam DEPTH = $clog2(RAM_DEPTH);
 

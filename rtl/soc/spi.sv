@@ -13,7 +13,8 @@ module spi #(
   input               miso,
   output              ss
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   localparam FULL = CLOCK_RATE - 1;
 

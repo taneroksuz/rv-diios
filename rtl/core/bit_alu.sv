@@ -5,7 +5,8 @@ module bit_alu (
   input  bit_alu_in_type  bit_alu_in,
   output bit_alu_out_type bit_alu_out
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   logic [31:0] rdata1;
   logic [31:0] rdata2;

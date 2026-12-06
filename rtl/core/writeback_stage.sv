@@ -10,7 +10,8 @@ module writeback_stage (
   output writeback_out_type y,
   output writeback_out_type q
 );
-  timeunit 1ns; timeprecision 1ps;
+  timeunit 1ns;
+  timeprecision 1ps;
 
   writeback_reg_type r, rin;
   writeback_reg_type v;
