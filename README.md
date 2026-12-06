@@ -189,8 +189,7 @@ If PowerShell refuses to run scripts, start them with
 |--------|--------------|----------------------------------|
 | ROM    | `0x00000000` | boot loader                      |
 | SPI    | `0x00100000` | SPI controller                   |
-| UART   | `0x01000000` | transmit data, `+0x08` interrupt flag |
-| UART   | `0x01000010` | receive data, `+0x08` interrupt flag  |
+| UART   | `0x01000000` | transmit data, `+0x08` transmit interrupt flag, `+0x10` receive data, `+0x18` receive interrupt flag |
 | CLINT  | `0x02000000` | `mtimecmp` at `+0x4000`, `mtime` at `+0xBFF8` |
 | ITIM   | `0x10000000` | instruction memory of the running program |
 | DTIM   | `0x20000000` | data memory of the running program |

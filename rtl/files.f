@@ -36,6 +36,5 @@ rtl/soc/tim.sv
 rtl/core/cpu.sv
 rtl/soc/rom.sv
 rtl/soc/spi.sv
-rtl/soc/uart_rx.sv
-rtl/soc/uart_tx.sv
+rtl/soc/uart.sv
 rtl/soc/soc.sv

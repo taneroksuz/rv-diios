@@ -22,11 +22,8 @@ package configure;
   localparam SPI_BASE = 32'h00100000;
   localparam SPI_MASK = 32'hFFF00000;
 
-  localparam UART_TX_BASE = 32'h01000000;
-  localparam UART_TX_MASK = 32'hFFFFFFF0;
-
-  localparam UART_RX_BASE = 32'h01000010;
-  localparam UART_RX_MASK = 32'hFFFFFFF0;
+  localparam UART_BASE = 32'h01000000;
+  localparam UART_MASK = 32'hFFFFFFE0;
 
   localparam CLINT_BASE = 32'h02000000;
   localparam CLINT_MASK = 32'hFFFF0000;
