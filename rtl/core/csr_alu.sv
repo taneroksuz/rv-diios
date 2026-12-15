@@ -9,24 +9,17 @@ module csr_alu (
   timeprecision 1ps;
 
   logic [31:0] rdata1;
-  logic [31:0] cdata;
+  logic [ 0:0] op_set;
+  logic [ 0:0] op_clr;
 
   always_comb begin
 
     rdata1 = multiplexer(csr_alu_in.imm, csr_alu_in.rdata1, csr_alu_in.sel);
-    cdata  = 0;
+    op_set = csr_alu_in.csr_op.csrrs | csr_alu_in.csr_op.csrrsi;
+    op_clr = csr_alu_in.csr_op.csrrc | csr_alu_in.csr_op.csrrci;
 
-    if (csr_alu_in.csr_op.csrrw == 1 | csr_alu_in.csr_op.csrrwi == 1) begin
-      cdata = rdata1;
-    end
-    else if (csr_alu_in.csr_op.csrrs == 1 | csr_alu_in.csr_op.csrrsi == 1) begin
-      cdata = csr_alu_in.cdata | rdata1;
-    end
-    else if (csr_alu_in.csr_op.csrrc == 1 | csr_alu_in.csr_op.csrrci == 1) begin
-      cdata = csr_alu_in.cdata & ~rdata1;
-    end
-
-    csr_alu_out.cdata = cdata;
+    csr_alu_out.cdata = ({32{op_set | op_clr}} & csr_alu_in.cdata & ~({32{op_clr}} & rdata1)) |
+        ({32{~op_clr}} & rdata1);
 
   end
 

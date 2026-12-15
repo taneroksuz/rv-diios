@@ -12,134 +12,62 @@ module div (
   div_reg_type r, rin;
   div_reg_type v;
 
+  logic [ 0:0] op_signed;
+  logic [ 0:0] op2_neg;
+  logic [31:0] op1;
+  logic [32:0] diff;
+  logic [31:0] res;
+  logic [ 0:0] res_neg;
+
   always_comb begin
 
     v = r;
 
+    op_signed = div_in.div_op.divs | div_in.div_op.rem;
+    op2_neg   = op_signed & div_in.rdata2[31];
+    op1       = 0;
+
+    diff = r.result[63:31] - {1'b0, r.op2};
+
+    res     = (r.remainder == 1) ? r.result[63:32] : r.result[31:0];
+    res_neg = (r.remainder == 1) ? r.op1_neg : r.negativ;
+
+    div_out.result = 0;
+    div_out.ready  = 0;
+
     case (r.counter)
       0: begin
-        v.data1      = div_in.rdata1;
-        v.data2      = div_in.rdata2;
-        v.div_op     = div_in.div_op;
-        v.division   = v.div_op.divs | v.div_op.rem | v.div_op.divu | v.div_op.remu;
-        v.op1_signed = v.div_op.divs | v.div_op.rem;
-        v.op2_signed = v.div_op.divs | v.div_op.rem;
-        v.negativ    = 0;
-        v.op1_neg    = 0;
-        if (v.op1_signed == 1 && v.data1[31] == 1) begin
-          v.negativ = ~v.negativ;
-          v.op1     = -v.data1;
-          v.op1_neg = 1;
-        end
-        else begin
-          v.op1 = v.data1;
-        end
-        if (v.op2_signed == 1 && v.data2[31] == 1) begin
-          v.negativ = ~v.negativ;
-          v.op2     = -v.data2;
-        end
-        else begin
-          v.op2 = v.data2;
-        end
+        v.op1_neg   = op_signed & div_in.rdata1[31];
+        v.negativ   = v.op1_neg ^ op2_neg;
+        v.remainder = div_in.div_op.rem | div_in.div_op.remu;
+        op1         = (div_in.rdata1 ^ {32{v.op1_neg}}) + {31'b0, v.op1_neg};
+        v.op2       = (div_in.rdata2 ^ {32{op2_neg}}) + {31'b0, op2_neg};
         for (int i = 31; i >= 0; i = i - 1) begin
           v.counter = i[5:0];
-          if (v.op1[i] == 1) begin
+          if (op1[i] == 1) begin
             break;
           end
         end
-        v.counter        = 6'h1F - v.counter;
-        v.divisionbyzero = 0;
-        if (v.division == 1 && v.op2 == 0) begin
-          v.divisionbyzero = 1;
-          v.counter        = 32;
-        end
-        v.overflow = 0;
-        if ((v.div_op.divs == 1 | v.div_op.rem == 1) && v.op1 == 32'h80000000 && v.op2 == 32'hFFFFFFFF) begin
-          v.overflow = 1;
-          v.counter  = 32;
-        end
-        if (v.division == 1) begin
-          v.result = {33'b0, v.op1};
-          v.result = v.result << v.counter;
+        v.counter = 6'h1F - v.counter;
+        v.result  = {32'b0, op1 << v.counter[4:0]};
+        v.counter = v.counter + 6'h1;
+        if (div_in.rdata2 == 0) begin
+          v.negativ = 0;
+          v.result  = {op1, 32'hFFFFFFFF};
+          v.counter = 33;
         end
         if (div_in.enable == 0) begin
           v.counter = 0;
         end
-        else if (div_in.enable == 1) begin
-          v.counter = v.counter + 6'h1;
-        end
-        div_out.result = 0;
-        div_out.ready  = 0;
       end
       33: begin
-        if (v.negativ == 1) begin
-          if (v.division == 1) begin
-            v.result[31:0] = -v.result[31:0];
-          end
-        end
-        if (v.op1_neg == 1) begin
-          if (v.division == 1) begin
-            v.result[63:32] = -v.result[63:32];
-          end
-        end
-        v.counter = 0;
-        if (v.div_op.divs == 1) begin
-          if (v.divisionbyzero == 1) begin
-            div_out.result = 32'hFFFFFFFF;
-          end
-          else if (v.overflow == 1) begin
-            div_out.result = 32'h80000000;
-          end
-          else begin
-            div_out.result = v.result[31:0];
-          end
-        end
-        else if (v.div_op.divu == 1) begin
-          if (v.divisionbyzero == 1) begin
-            div_out.result = 32'hFFFFFFFF;
-          end
-          else begin
-            div_out.result = v.result[31:0];
-          end
-        end
-        else if (v.div_op.rem == 1) begin
-          if (v.divisionbyzero == 1) begin
-            div_out.result = v.data1;
-          end
-          else if (v.overflow == 1) begin
-            div_out.result = 0;
-          end
-          else begin
-            div_out.result = v.result[63:32];
-          end
-        end
-        else if (v.div_op.remu == 1) begin
-          if (v.divisionbyzero == 1) begin
-            div_out.result = v.data1;
-          end
-          else begin
-            div_out.result = v.result[63:32];
-          end
-        end
-        else begin
-          div_out.result = 0;
-        end
-        div_out.ready = 1;
+        v.counter      = 0;
+        div_out.result = (res ^ {32{res_neg}}) + {31'b0, res_neg};
+        div_out.ready  = 1;
       end
       default: begin
-        if (v.division == 1) begin
-          v.result        = {v.result[63:0], 1'b0};
-          v.result[64:32] = v.result[64:32] - {1'b0, v.op2};
-          if (v.result[64] == 0) begin
-            v.result[0] = 1;
-          end
-          else if (v.result[64] == 1) begin
-            v.result = {r.result[63:0], 1'b0};
-          end
-        end
-        v.counter      = v.counter + 6'h1;
-        div_out.result = 0;
-        div_out.ready  = 0;
+        v.result  = {(diff[32] == 1) ? r.result[62:31] : diff[31:0], r.result[30:0], ~diff[32]};
+        v.counter = r.counter + 6'h1;
       end
     endcase
 

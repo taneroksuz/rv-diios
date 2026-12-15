@@ -7,34 +7,24 @@ module bcu (
   timeunit 1ns;
   timeprecision 1ps;
 
-  logic [0:0] branch;
+  logic [0:0] op_signed;
+  logic [0:0] equal;
+  logic [0:0] less;
+
+  logic [32:0] diff;
 
   always_comb begin
 
-    branch = 0;
+    op_signed = bcu_in.bcu_op.bcu_blt | bcu_in.bcu_op.bcu_bge;
 
-    if (bcu_in.enable == 1) begin
-      if (bcu_in.bcu_op.bcu_beq == 1) begin
-        branch = bcu_in.rdata1 == bcu_in.rdata2;
-      end
-      else if (bcu_in.bcu_op.bcu_bne == 1) begin
-        branch = bcu_in.rdata1 != bcu_in.rdata2;
-      end
-      else if (bcu_in.bcu_op.bcu_blt == 1) begin
-        branch = $signed(bcu_in.rdata1) < $signed(bcu_in.rdata2);
-      end
-      else if (bcu_in.bcu_op.bcu_bge == 1) begin
-        branch = $signed(bcu_in.rdata1) >= $signed(bcu_in.rdata2);
-      end
-      else if (bcu_in.bcu_op.bcu_bltu == 1) begin
-        branch = bcu_in.rdata1 < bcu_in.rdata2;
-      end
-      else if (bcu_in.bcu_op.bcu_bgeu == 1) begin
-        branch = bcu_in.rdata1 >= bcu_in.rdata2;
-      end
-    end
+    diff = {op_signed & bcu_in.rdata1[31], bcu_in.rdata1} - {op_signed & bcu_in.rdata2[31], bcu_in.rdata2};
 
-    bcu_out.branch = branch;
+    equal = ~|(bcu_in.rdata1 ^ bcu_in.rdata2);
+    less  = diff[32];
+
+    bcu_out.branch = bcu_in.enable & ((bcu_in.bcu_op.bcu_beq & equal) | (bcu_in.bcu_op.bcu_bne & ~equal) |
+                                      ((bcu_in.bcu_op.bcu_blt | bcu_in.bcu_op.bcu_bltu) & less) |
+                                      ((bcu_in.bcu_op.bcu_bge | bcu_in.bcu_op.bcu_bgeu) & ~less));
 
   end
 
