@@ -14,10 +14,6 @@ module execute_stage (
   output agu_in_type                agu0_in,
   input  agu_out_type               agu1_out,
   output agu_in_type                agu1_in,
-  input  bcu_out_type               bcu0_out,
-  output bcu_in_type                bcu0_in,
-  input  bcu_out_type               bcu1_out,
-  output bcu_in_type                bcu1_in,
   input  csr_alu_out_type           csr_alu_out,
   output csr_alu_in_type            csr_alu_in,
   input  div_out_type               div_out,
@@ -68,30 +64,30 @@ module execute_stage (
     alu0_in.imm    = v.calc0.imm;
     alu0_in.sel    = v.calc0.op.rden2;
     alu0_in.alu_op = v.calc0.alu_op;
+    alu0_in.bcu_op = v.calc0.bcu_op;
+    alu0_in.bit_op = v.calc0.bit_op;
 
-    v.calc0.wdata = alu0_out.result;
+    bit_alu0_in.rdata1 = v.calc0.rdata1;
+    bit_alu0_in.bit_op = v.calc0.bit_op;
+
+    v.calc0.wdata = alu0_out.result | bit_alu0_out.result;
 
     alu1_in.rdata1 = v.calc1.rdata1;
     alu1_in.rdata2 = v.calc1.rdata2;
     alu1_in.imm    = v.calc1.imm;
     alu1_in.sel    = v.calc1.op.rden2;
     alu1_in.alu_op = v.calc1.alu_op;
+    alu1_in.bcu_op = v.calc1.bcu_op;
+    alu1_in.bit_op = v.calc1.bit_op;
 
-    v.calc1.wdata = alu1_out.result;
+    bit_alu1_in.rdata1 = v.calc1.rdata1;
+    bit_alu1_in.bit_op = v.calc1.bit_op;
 
-    bcu0_in.rdata1 = v.calc0.rdata1;
-    bcu0_in.rdata2 = v.calc0.rdata2;
-    bcu0_in.enable = v.calc0.op.branch;
-    bcu0_in.bcu_op = v.calc0.bcu_op;
+    v.calc1.wdata = alu1_out.result | bit_alu1_out.result;
 
-    v.calc0.op.jump = v.calc0.op.jal | v.calc0.op.jalr | (v.calc0.op.branch & bcu0_out.branch);
+    v.calc0.op.jump = v.calc0.op.jal | v.calc0.op.jalr | (v.calc0.op.branch & alu0_out.branch);
 
-    bcu1_in.rdata1 = v.calc1.rdata1;
-    bcu1_in.rdata2 = v.calc1.rdata2;
-    bcu1_in.enable = v.calc1.op.branch;
-    bcu1_in.bcu_op = v.calc1.bcu_op;
-
-    v.calc1.op.jump = v.calc1.op.jal | v.calc1.op.jalr | (v.calc1.op.branch & bcu1_out.branch);
+    v.calc1.op.jump = v.calc1.op.jal | v.calc1.op.jalr | (v.calc1.op.branch & alu1_out.branch);
 
     agu0_in.rdata1 = v.calc0.rdata1;
     agu0_in.imm    = v.calc0.imm;
@@ -191,22 +187,6 @@ module execute_stage (
     v.calc0.mdata = mul_out.result;
     v.calc1.mdata = mul_out.result;
 
-    bit_alu0_in.rdata1 = v.calc0.rdata1;
-    bit_alu0_in.rdata2 = v.calc0.rdata2;
-    bit_alu0_in.imm    = v.calc0.imm;
-    bit_alu0_in.sel    = v.calc0.op.rden2;
-    bit_alu0_in.bit_op = v.calc0.bit_op;
-
-    v.calc0.bdata = bit_alu0_out.result;
-
-    bit_alu1_in.rdata1 = v.calc1.rdata1;
-    bit_alu1_in.rdata2 = v.calc1.rdata2;
-    bit_alu1_in.imm    = v.calc1.imm;
-    bit_alu1_in.sel    = v.calc1.op.rden2;
-    bit_alu1_in.bit_op = v.calc1.bit_op;
-
-    v.calc1.bdata = bit_alu1_out.result;
-
     div_in.rdata1 = v.calc0.op.division ? v.calc0.rdata1 : v.calc1.rdata1;
     div_in.rdata2 = v.calc0.op.division ? v.calc0.rdata2 : v.calc1.rdata2;
     div_in.div_op = v.calc0.op.division ? v.calc0.div_op : v.calc1.div_op;
@@ -238,9 +218,6 @@ module execute_stage (
     else if (v.calc0.op.mult == 1) begin
       v.calc0.wdata = v.calc0.mdata;
     end
-    else if (v.calc0.op.bitm == 1) begin
-      v.calc0.wdata = v.calc0.bdata;
-    end
 
     if (v.calc1.op.auipc == 1) begin
       v.calc1.wdata = v.calc1.address;
@@ -262,9 +239,6 @@ module execute_stage (
     end
     else if (v.calc1.op.mult == 1) begin
       v.calc1.wdata = v.calc1.mdata;
-    end
-    else if (v.calc1.op.bitm == 1) begin
-      v.calc1.wdata = v.calc1.bdata;
     end
 
     csr_alu_in.cdata  = v.calc0.op.csreg ? v.calc0.crdata : v.calc1.crdata;

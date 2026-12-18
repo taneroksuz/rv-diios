@@ -9,7 +9,6 @@ rtl/core/bit_alu.sv
 rtl/core/btac.sv
 rtl/core/alu.sv
 rtl/core/agu.sv
-rtl/core/bcu.sv
 rtl/core/lsu.sv
 rtl/core/csr_alu.sv
 rtl/core/mul.sv
