@@ -81,13 +81,16 @@ module decode_stage (
     v.instr0.op.mret     = base0_out.mret;
     v.instr0.op.wfi      = base0_out.wfi;
     v.instr0.op.valid    = base0_out.valid;
-    v.instr0.alu_op      = base0_out.alu_op;
-    v.instr0.bcu_op      = base0_out.bcu_op;
-    v.instr0.lsu_op      = base0_out.lsu_op;
-    v.instr0.csr_op      = base0_out.csr_op;
-    v.instr0.div_op      = base0_out.div_op;
-    v.instr0.mul_op      = base0_out.mul_op;
-    v.instr0.bit_op      = base0_out.bit_op;
+
+    v.instr0.op.exception = 0;
+
+    v.instr0.alu_op = base0_out.alu_op;
+    v.instr0.bcu_op = base0_out.bcu_op;
+    v.instr0.lsu_op = base0_out.lsu_op;
+    v.instr0.csr_op = base0_out.csr_op;
+    v.instr0.div_op = base0_out.div_op;
+    v.instr0.mul_op = base0_out.mul_op;
+    v.instr0.bit_op = base0_out.bit_op;
 
     base1_in.instr = v.instr1.instr;
 
@@ -117,13 +120,16 @@ module decode_stage (
     v.instr1.op.mret     = base1_out.mret;
     v.instr1.op.wfi      = base1_out.wfi;
     v.instr1.op.valid    = base1_out.valid;
-    v.instr1.alu_op      = base1_out.alu_op;
-    v.instr1.bcu_op      = base1_out.bcu_op;
-    v.instr1.lsu_op      = base1_out.lsu_op;
-    v.instr1.csr_op      = base1_out.csr_op;
-    v.instr1.div_op      = base1_out.div_op;
-    v.instr1.mul_op      = base1_out.mul_op;
-    v.instr1.bit_op      = base1_out.bit_op;
+
+    v.instr1.op.exception = 0;
+
+    v.instr1.alu_op = base1_out.alu_op;
+    v.instr1.bcu_op = base1_out.bcu_op;
+    v.instr1.lsu_op = base1_out.lsu_op;
+    v.instr1.csr_op = base1_out.csr_op;
+    v.instr1.div_op = base1_out.div_op;
+    v.instr1.mul_op = base1_out.mul_op;
+    v.instr1.bit_op = base1_out.bit_op;
 
     compress0_in.instr = v.instr0.instr;
 
