@@ -1,11 +1,14 @@
 #include "encoding.h"
 
-#define UART_DATA 0x1000000
-#define UART_IRQ 0x1000004
-#define SRAM_BASE 0x80000000
-#define SRAM_SIZE 0x80000
-
-#define MIE_MEIE 0x800
+#define CLIC_BASE 0x02010000
+#define CLIC_CLAIM 0x0C
+#define CLIC_INT 0x1000
+#define UART0_BASE 0x03000000
+#define UART_DATA 0x0
+#define UART_CTRL 0x8
+#define WDT_STATUS 0x03006010
+#define WDT_RESTART 0x6
+#define RAM_BASE 0x80000000
 
   .global _start
 _start:
@@ -44,51 +47,73 @@ _start:
   li t0, MSTATUS_FS | MSTATUS_XS | MSTATUS_VS
   csrs mstatus, t0
 
-  la t0, trap_entry
+  li t0, WDT_STATUS
+  lw t0, 0(t0)
+  andi t0, t0, WDT_RESTART
+  bnez t0, start
+
+  la t0, trap
   csrw mtvec, t0
 
-  la t0, UART_DATA
-  la t1, SRAM_BASE
+  li s0, RAM_BASE
+  li s1, 0
+  li s2, 4
+  li s3, CLIC_BASE
+  li s4, UART0_BASE
 
-  la t2, 0
-  la t3, SRAM_SIZE
+  li t0, CLIC_BASE + CLIC_INT
+  li t1, 0x100
+  sw t1, 0(t0)
 
-  li t4, MIE_MEIE
-  csrs mie, t4
+  li t0, 1
+  sw t0, UART_CTRL(s4)
 
-  li t4, MSTATUS_MIE
-  csrs mstatus, t4
+  li t0, MIP_MEIP
+  csrs mie, t0
+  csrsi mstatus, MSTATUS_MIE
 
 loop:
-
   j loop
 
   .align 2
-
-trap_entry:
-
-  la t5,   UART_IRQ
-  lw t6,   0(t5)
-  sw zero, 0(t5)
-
-  bnez t6, copy_firmware
-
+trap:
+  lw a0, CLIC_CLAIM(s3)
+  bltz a0, check
+  lbu a1, UART_DATA(s4)
+  beqz s2, payload
+  srli s1, s1, 8
+  slli a1, a1, 24
+  or s1, s1, a1
+  addi s2, s2, -1
+  j complete
+payload:
+  sb a1, 0(s0)
+  addi s0, s0, 1
+  addi s1, s1, -1
+complete:
+  sw a0, CLIC_CLAIM(s3)
+check:
+  bnez s2, return
+  beqz s1, finish
+return:
   mret
 
-copy_firmware:
-
-  lb t4,0(t0)
-  sb t4,0(t1)
-
-  addi t1,t1,1
-  addi t2,t2,1
-
-  bge t2, t3, init
-
-  mret
-
-init:
-
-  la ra, SRAM_BASE
-
-  jalr zero, 0(ra)
+finish:
+  csrci mstatus, MSTATUS_MIE
+  li t0, MIP_MEIP
+  csrc mie, t0
+  sw zero, UART_CTRL(s4)
+  li t0, CLIC_BASE + CLIC_INT
+  sw zero, 0(t0)
+  csrw mtvec, zero
+  li s0, 0
+  li s1, 0
+  li s2, 0
+  li s3, 0
+  li s4, 0
+  li a0, 0
+  li a1, 0
+  fence.i
+start:
+  li t0, RAM_BASE
+  jr t0

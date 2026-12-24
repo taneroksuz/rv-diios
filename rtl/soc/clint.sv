@@ -1,181 +1,99 @@
-import configure::*;
-import wires::*;
+import wishbone::*;
 
 module clint #(
-  parameter CLOCK_RATE
+  parameter CLOCK_RATE = 1
 ) (
-  input  logic               reset,
-  input  logic               clock,
-  input  mem_in_type         clint_in,
-  output mem_out_type        clint_out,
-  output logic        [63:0] clint_mtime,
-  output logic               clint_msip,
-  output logic               clint_mtip
+  input  logic              reset,
+  input  logic              clock,
+  input  wb_in_type         wb_in,
+  output wb_out_type        wb_out,
+  output logic       [63:0] clint_mtime,
+  output logic              clint_msip,
+  output logic              clint_mtip
 );
   timeunit 1ns;
   timeprecision 1ps;
 
-  localparam DEPTH = $clog2(CLOCK_RATE);
-  localparam FULL  = CLOCK_RATE - 1;
+  localparam DEPTH = CLOCK_RATE > 1 ? $clog2(CLOCK_RATE) : 1;
 
-  logic [DEPTH-1:0] count = 0;
+  localparam logic [DEPTH-1:0] FULL = DEPTH'(CLOCK_RATE > 1 ? CLOCK_RATE - 1 : 0);
 
-  localparam clint_msip_start     = 32'h0000;
-  localparam clint_msip_end       = clint_msip_start + 4;
-  localparam clint_mtimecmp_start = 32'h4000;
-  localparam clint_mtimecmp_end   = clint_mtimecmp_start + 8;
-  localparam clint_mtime_start    = 32'hBFF8;
-  localparam clint_mtime_end      = clint_mtime_start + 8;
+  logic [DEPTH-1:0] count;
+  logic [     63:0] mtime;
+  logic [     63:0] mtimecmp;
+  logic [      0:0] msip;
+  logic [      0:0] mtip;
+  logic [     31:0] rdata;
+  logic [      0:0] ack;
 
-  logic [63:0] mtimecmp = 0;
-  logic [63:0] mtime = 0;
+  logic [ 0:0] request;
+  logic [ 1:0] region;
+  logic [ 0:0] high;
+  logic [31:0] mask;
 
-  logic [0:0] mtip = 0;
-  logic [0:0] msip = 0;
+  function automatic logic [31:0] merge(logic [31:0] data, logic [31:0] wdata, logic [31:0] wmask);
+    return (data & ~wmask) | (wdata & wmask);
+  endfunction
 
-  logic [0:0] enable = 0;
-
-  logic [31:0] rdata_ms = 0;
-  logic [31:0] rdata_mt = 0;
-  logic [31:0] rdata_mtc = 0;
-
-  logic [0:0] ready_ms = 0;
-  logic [0:0] ready_mt = 0;
-  logic [0:0] ready_mtc = 0;
-
-  always_ff @(posedge clock) begin
-    if (reset == 0) begin
-      rdata_ms <= 0;
-      ready_ms <= 0;
-      msip     <= 0;
-    end
-    else begin
-      rdata_ms <= 0;
-      ready_ms <= 0;
-      if (clint_in.mem_valid == 1) begin
-        if (clint_in.mem_addr < clint_msip_end) begin
-          if (|clint_in.mem_wstrb == 0) begin
-            rdata_ms[0] <= msip;
-            ready_ms    <= 1;
-          end
-          else begin
-            msip     <= clint_in.mem_wdata[0];
-            ready_ms <= 1;
-          end
-        end
-      end
-    end
+  always_comb begin
+    request = wb_in.cyc & wb_in.stb;
+    region  = wb_in.adr[15:14];
+    high    = wb_in.adr[2];
+    mask    = {{8{wb_in.sel[3]}}, {8{wb_in.sel[2]}}, {8{wb_in.sel[1]}}, {8{wb_in.sel[0]}}};
   end
 
   always_ff @(posedge clock) begin
     if (reset == 0) begin
-      rdata_mt <= 0;
-      ready_mt <= 0;
+      count    <= 0;
       mtime    <= 0;
+      mtimecmp <= '1;
+      msip     <= 0;
+      mtip     <= 0;
+      rdata    <= 0;
+      ack      <= 0;
     end
     else begin
-      rdata_mt <= 0;
-      ready_mt <= 0;
-      if (enable == 1) begin
+      if (count == FULL) begin
+        count <= 0;
         mtime <= mtime + 64'h1;
       end
-      if (clint_in.mem_valid == 1) begin
-        if (clint_in.mem_addr >= clint_mtime_start && clint_in.mem_addr < clint_mtime_end) begin
-          if (|clint_in.mem_wstrb == 0) begin
-            if (clint_in.mem_addr[2] == 0) begin
-              rdata_mt <= mtime[31:0];
-            end
-            else begin
-              rdata_mt <= mtime[63:32];
-            end
-            ready_mt <= 1;
-          end
-          else begin
-            if (clint_in.mem_addr[2] == 0) begin
-              mtime[31:0] <= clint_in.mem_wdata;
-            end
-            else begin
-              mtime[63:32] <= clint_in.mem_wdata;
-            end
-            ready_mt <= 1;
-          end
-        end
-      end
-    end
-  end
-
-  always_ff @(posedge clock) begin
-    if (reset == 0) begin
-      rdata_mtc <= 0;
-      ready_mtc <= 0;
-      mtimecmp  <= 0;
-    end
-    else begin
-      rdata_mtc <= 0;
-      ready_mtc <= 0;
-      if (clint_in.mem_valid == 1) begin
-        if (clint_in.mem_addr >= clint_mtimecmp_start && clint_in.mem_addr < clint_mtimecmp_end) begin
-          if (|clint_in.mem_wstrb == 0) begin
-            if (clint_in.mem_addr[2] == 0) begin
-              rdata_mtc <= mtimecmp[31:0];
-            end
-            else begin
-              rdata_mtc <= mtimecmp[63:32];
-            end
-            ready_mtc <= 1;
-          end
-          else begin
-            if (clint_in.mem_addr[2] == 0) begin
-              mtimecmp[31:0] <= clint_in.mem_wdata;
-            end
-            else begin
-              mtimecmp[63:32] <= clint_in.mem_wdata;
-            end
-            ready_mtc <= 1;
-          end
-        end
-      end
-    end
-  end
-
-  always_ff @(posedge clock) begin
-    if (reset == 0) begin
-      mtip <= 0;
-    end
-    else begin
-      if (mtime >= mtimecmp) begin
-        mtip <= 1;
-      end
       else begin
-        mtip <= 0;
+        count <= count + DEPTH'(1);
+      end
+      mtip  <= mtime >= mtimecmp;
+      ack   <= request;
+      rdata <= 0;
+      if (request == 1) begin
+        case (region)
+          2'b00: begin
+            rdata <= {31'b0, msip};
+            if (wb_in.we == 1 && high == 0 && wb_in.sel[0] == 1) begin
+              msip <= wb_in.dat[0];
+            end
+          end
+          2'b01: begin
+            rdata <= high ? mtimecmp[63:32] : mtimecmp[31:0];
+            if (wb_in.we == 1 && high == 0) mtimecmp[31:0] <= merge(mtimecmp[31:0], wb_in.dat, mask);
+            if (wb_in.we == 1 && high == 1) mtimecmp[63:32] <= merge(mtimecmp[63:32], wb_in.dat, mask);
+          end
+          2'b10: begin
+            rdata <= high ? mtime[63:32] : mtime[31:0];
+            if (wb_in.we == 1 && high == 0) mtime[31:0] <= merge(mtime[31:0], wb_in.dat, mask);
+            if (wb_in.we == 1 && high == 1) mtime[63:32] <= merge(mtime[63:32], wb_in.dat, mask);
+          end
+          default: ;
+        endcase
       end
     end
   end
 
-  always_ff @(posedge clock) begin
-    if (reset == 0) begin
-      count  <= 0;
-      enable <= 0;
-    end
-    else begin
-      if (count == FULL[DEPTH-1:0]) begin
-        count  <= 0;
-        enable <= 1;
-      end
-      else begin
-        count  <= count + 1;
-        enable <= 0;
-      end
-    end
-  end
+  assign wb_out.ack   = ack;
+  assign wb_out.err   = 0;
+  assign wb_out.stall = 0;
+  assign wb_out.dat   = rdata;
 
-  assign
-      clint_out.mem_rdata = (ready_ms == 1) ? rdata_ms : (ready_mt == 1) ? rdata_mt : (ready_mtc == 1) ? rdata_mtc : 0;
-  assign clint_out.mem_error = 0;
-  assign clint_out.mem_ready = ready_ms | ready_mt | ready_mtc;
-
+  assign clint_mtime = mtime;
   assign clint_msip  = msip;
   assign clint_mtip  = mtip;
-  assign clint_mtime = mtime;
 
 endmodule

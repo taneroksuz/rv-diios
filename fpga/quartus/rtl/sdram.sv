@@ -273,22 +273,23 @@ endmodule
 
 import configure::*;
 import wires::*;
+import wishbone::*;
 
 module sdram (
-  input  logic               reset,
-  input  logic               clock,
-  input  mem_in_type         sdram_in,
-  output mem_out_type        sdram_out,
-  input  logic               sdram_clk,
-  output logic               sdram_cke,
-  output logic        [ 1:0] sdram_ba,
-  output logic               sdram_cs_n,
-  output logic               sdram_we_n,
-  output logic               sdram_cas_n,
-  output logic               sdram_ras_n,
-  output logic        [12:0] sdram_sa,
-  output logic        [ 3:0] sdram_dqm,
-  inout  wire         [31:0] sdram_dq
+  input  logic              reset,
+  input  logic              clock,
+  input  wb_in_type         sdram_in,
+  output wb_out_type        sdram_out,
+  input  logic              sdram_clk,
+  output logic              sdram_cke,
+  output logic       [ 1:0] sdram_ba,
+  output logic              sdram_cs_n,
+  output logic              sdram_we_n,
+  output logic              sdram_cas_n,
+  output logic              sdram_ras_n,
+  output logic       [12:0] sdram_sa,
+  output logic       [ 3:0] sdram_dqm,
+  inout  wire        [31:0] sdram_dq
 );
   timeunit 1ns;
   timeprecision 1ps;
@@ -307,11 +308,26 @@ module sdram (
     end
   end
 
+  mem_in_type  sdram_cdc_in;
+  mem_out_type sdram_cdc_out;
+
+  always_comb begin
+    sdram_cdc_in           = init_mem_in;
+    sdram_cdc_in.mem_valid = sdram_in.cyc & sdram_in.stb;
+    sdram_cdc_in.mem_addr  = sdram_in.adr;
+    sdram_cdc_in.mem_wdata = sdram_in.dat;
+    sdram_cdc_in.mem_wstrb = sdram_in.we ? sdram_in.sel : 4'h0;
+    sdram_out.ack          = sdram_cdc_out.mem_ready & ~sdram_cdc_out.mem_error;
+    sdram_out.err          = sdram_cdc_out.mem_ready & sdram_cdc_out.mem_error;
+    sdram_out.stall        = 0;
+    sdram_out.dat          = sdram_cdc_out.mem_rdata;
+  end
+
   cdc cdc_comp (
     .src_clk    (clock),
     .src_rstn   (reset),
-    .src_mem_in (sdram_in),
-    .src_mem_out(sdram_out),
+    .src_mem_in (sdram_cdc_in),
+    .src_mem_out(sdram_cdc_out),
     .dst_clk    (sdram_clk),
     .dst_rstn   (sdram_reset[1]),
     .dst_mem_in (sdram_ctrl_in),

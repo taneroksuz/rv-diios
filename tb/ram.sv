@@ -1,11 +1,11 @@
 import configure::*;
-import wires::*;
+import wishbone::*;
 
 module ram (
-  input  logic        reset,
-  input  logic        clock,
-  input  mem_in_type  ram_in,
-  output mem_out_type ram_out
+  input  logic       reset,
+  input  logic       clock,
+  input  wb_in_type  ram_in,
+  output wb_out_type ram_out
 );
   timeunit 1ns;
   timeprecision 1ps;
@@ -14,7 +14,13 @@ module ram (
 
   logic [31:0] ram_block[0:RAM_DEPTH-1];
 
-  mem_out_type mem_out = '0;
+  wb_out_type mem_out = '0;
+
+  logic [0:0] valid;
+  logic [3:0] wstrb;
+
+  assign valid = ram_in.cyc & ram_in.stb;
+  assign wstrb = ram_in.we ? ram_in.sel : 4'h0;
 
   logic [31:0] counter = 0;
 
@@ -24,20 +30,20 @@ module ram (
 
   always_ff @(posedge clock) begin
 
-    if (ram_in.mem_valid == 1) begin
+    if (valid == 1) begin
 
-      if (ram_in.mem_wstrb[0] == 1) ram_block[ram_in.mem_addr[(DEPTH+1):2]][7:0] <= ram_in.mem_wdata[7:0];
-      if (ram_in.mem_wstrb[1] == 1) ram_block[ram_in.mem_addr[(DEPTH+1):2]][15:8] <= ram_in.mem_wdata[15:8];
-      if (ram_in.mem_wstrb[2] == 1) ram_block[ram_in.mem_addr[(DEPTH+1):2]][23:16] <= ram_in.mem_wdata[23:16];
-      if (ram_in.mem_wstrb[3] == 1) ram_block[ram_in.mem_addr[(DEPTH+1):2]][31:24] <= ram_in.mem_wdata[31:24];
+      if (wstrb[0] == 1) ram_block[ram_in.adr[(DEPTH+1):2]][7:0] <= ram_in.dat[7:0];
+      if (wstrb[1] == 1) ram_block[ram_in.adr[(DEPTH+1):2]][15:8] <= ram_in.dat[15:8];
+      if (wstrb[2] == 1) ram_block[ram_in.adr[(DEPTH+1):2]][23:16] <= ram_in.dat[23:16];
+      if (wstrb[3] == 1) ram_block[ram_in.adr[(DEPTH+1):2]][31:24] <= ram_in.dat[31:24];
 
-      mem_out.mem_rdata <= ram_block[ram_in.mem_addr[(DEPTH+1):2]];
-      mem_out.mem_error <= 0;
-      mem_out.mem_ready <= 1;
+      mem_out.dat <= ram_block[ram_in.adr[(DEPTH+1):2]];
+      mem_out.err <= 0;
+      mem_out.ack <= 1;
 
     end
 
-    if (ram_in.mem_valid == 1) begin
+    if (valid == 1) begin
       counter <= 0;
     end
     else begin

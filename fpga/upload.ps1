@@ -1,19 +1,22 @@
 # Sends a program to the boot loader of the programmed FPGA board over the
-# UART and prints what the board answers. Runs from any directory and needs
-# neither the RISC-V toolchain nor Python: the ELF file is converted to the
-# same flat binary as "objcopy -O binary".
+# boot UART (UART0) and, with -Console, prints what the board writes to its
+# console UART (UART1). Runs from any directory and needs neither the RISC-V
+# toolchain nor Python: the segments of the ELF file inside the RAM are
+# converted to the same flat binary as "objcopy -O binary".
 #
-#   .\fpga\upload.ps1 -Serial COM3 [-Program coremark] [-SramSize 0x80000]
-#                      [-Timeout 120]
+#   .\fpga\upload.ps1 -Serial COM3 [-Console COM4] [-Program coremark]
+#                      [-SramSize 0x80000] [-Timeout 120]
 #
 # -Program is the name of build\riscv\<name>.riscv, compiled beforehand with
-# "make programs" (e.g. in WSL). Only the first -SramSize bytes (hexadecimal)
-# are sent. The answer of the board is printed until it has been silent for
-# -Timeout seconds.
+# "make programs" (e.g. in WSL). Segments in the first -SramSize bytes
+# (hexadecimal) of the RAM at 0x80000000 are sent, preceded by their length as
+# a 32-bit little-endian number. The console is printed until it has been
+# silent for -Timeout seconds.
 
 param(
     [string]$Program = "coremark",
     [string]$Serial,
+    [string]$Console,
     [string]$SramSize = "0x80000",
     [int]$Timeout = 120
 )
@@ -35,16 +38,17 @@ function ConvertTo-Binary([byte[]]$Elf, [long]$Limit) {
         $Header = $PhOff + $i * $PhEntSize
         $Type = [BitConverter]::ToUInt32($Elf, $Header)
         $FileSize = [BitConverter]::ToUInt32($Elf, $Header + 16)
-        if ($Type -eq 1 -and $FileSize -gt 0) {
+        $Address = [BitConverter]::ToUInt32($Elf, $Header + 12)
+        if ($Type -eq 1 -and $FileSize -gt 0 -and $Address -ge 0x80000000L -and $Address -lt 0x80000000L + $Limit) {
             $Segments += [pscustomobject]@{
                 Offset  = [BitConverter]::ToUInt32($Elf, $Header + 4)
-                Address = [BitConverter]::ToUInt32($Elf, $Header + 12)
+                Address = $Address
                 Size    = $FileSize
             }
         }
     }
     if ($Segments.Count -eq 0) {
-        throw "no loadable segment"
+        throw "no loadable segment in the RAM"
     }
     $Low = ($Segments | Measure-Object -Property Address -Minimum).Minimum
     $High = ($Segments | ForEach-Object { $_.Address + $_.Size } | Measure-Object -Maximum).Maximum
@@ -87,14 +91,25 @@ if (-not (Test-Path $Elf)) {
 $Binary = ConvertTo-Binary ([IO.File]::ReadAllBytes($Elf)) ([Convert]::ToInt64(($SramSize -replace "^0[xX]", ""), 16))
 $Size = $Binary.Length
 
-$Port = New-Object System.IO.Ports.SerialPort $Serial, 115200, ([System.IO.Ports.Parity]::None), 8, ([System.IO.Ports.StopBits]::One)
-$Port.Handshake = [System.IO.Ports.Handshake]::None
-$Port.DtrEnable = $true
-$Port.RtsEnable = $true
-$Port.WriteTimeout = $Timeout * 1000
-$Port.Encoding = [Text.Encoding]::ASCII
-$Port.Open()
+function Open-Port([string]$Name) {
+    $Result = New-Object System.IO.Ports.SerialPort $Name, 115200, ([System.IO.Ports.Parity]::None), 8, ([System.IO.Ports.StopBits]::One)
+    $Result.Handshake = [System.IO.Ports.Handshake]::None
+    $Result.DtrEnable = $true
+    $Result.RtsEnable = $true
+    $Result.WriteTimeout = $Timeout * 1000
+    $Result.Encoding = [Text.Encoding]::ASCII
+    $Result.Open()
+    return $Result
+}
+
+$Port = Open-Port $Serial
+$Monitor = $null
 try {
+    if ($Console) {
+        $Monitor = Open-Port $Console
+        $Monitor.DiscardInBuffer()
+    }
+    $Port.Write([BitConverter]::GetBytes([uint32]$Size), 0, 4)
     $Chunk = 256
     $Clock = [Diagnostics.Stopwatch]::StartNew()
     $Sent = 0
@@ -110,16 +125,21 @@ try {
     }
     [Console]::WriteLine()
 
-    $Idle = [Diagnostics.Stopwatch]::StartNew()
-    while ($Idle.Elapsed.TotalSeconds -lt $Timeout) {
-        if ($Port.BytesToRead -gt 0) {
-            [Console]::Write($Port.ReadExisting())
-            $Idle.Restart()
-        } else {
-            Start-Sleep -Milliseconds 10
+    if ($Monitor) {
+        $Idle = [Diagnostics.Stopwatch]::StartNew()
+        while ($Idle.Elapsed.TotalSeconds -lt $Timeout) {
+            if ($Monitor.BytesToRead -gt 0) {
+                [Console]::Write($Monitor.ReadExisting())
+                $Idle.Restart()
+            } else {
+                Start-Sleep -Milliseconds 10
+            }
         }
     }
 }
 finally {
     $Port.Close()
+    if ($Monitor) {
+        $Monitor.Close()
+    }
 }

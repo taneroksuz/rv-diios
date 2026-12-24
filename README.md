@@ -13,9 +13,12 @@ A 6-stage dual-issue in-order superscalar RV32IMCB processor with a small SoC fo
 - Harvard bus architecture
 - Instruction and data tightly integrated memories (ITIM, DTIM)
 ### Peripheral
-- UART, 115200 baud, 8 data bits, no parity, 1 stop bit
+- Wishbone B4 (pipelined) system bus, CPU and DMA controller as masters
+- CLIC interrupt controller: 8 sources, 8 levels, preemption, threshold
 - CLINT with `mtime` and `mtimecmp`
-- SPI
+- 2 UARTs (115200 baud default, 8N1): UART0 loads programs, UART1 is the console
+- SPI master (modes 0-3), I2C master, 32-bit GPIO, 4-channel PWM
+- Watchdog timer, single-channel DMA controller
 
 ## Repository layout
 
@@ -27,9 +30,9 @@ rv-diios/
 ├── rtl/                  synthesizable SystemVerilog
 │   ├── files.f           source list in compile order, shared by all tools
 │   ├── configure.sv      configuration for simulation (memory map, sizes, options)
-│   ├── pkg/              packages: constants, functions, wires
+│   ├── pkg/              packages: constants, functions, wires, wishbone, memory_map
 │   ├── core/             the processor, top module cpu.sv
-│   └── soc/              system around it, top module soc.sv: bus, ITIM, DTIM, ROM, CLINT, UART, SPI, bridge
+│   └── soc/              system around it, top module soc.sv: Wishbone bus, ITIM, DTIM, ROM, CLIC, CLINT, peripherals
 ├── tb/
 │   ├── testbench.sv      simulation top: clock, reset, tohost check, traces
 │   └── ram.sv            external memory model, loaded from ram.dat
@@ -37,7 +40,7 @@ rv-diios/
 │   ├── startup.S         start-up of bare-metal programs
 │   ├── crt.S             start-up of FreeRTOS programs
 │   ├── linker.ld         memory layout of the programs
-│   └── rom.S, rom.ld     boot loader in the on-chip ROM
+│   └── rom.S, rom.ld     boot program of the on-chip ROM
 ├── sim/
 │   ├── run.sh            simulation driver for Verilator, Questa/ModelSim and xsim
 │   └── xsim.tcl          waveform settings of xsim
@@ -60,7 +63,7 @@ rv-diios/
 │   ├── format.sh         verible formatting of all SystemVerilog files
 │   ├── bin2dat.py        memory image for the simulation (ram.dat)
 │   ├── bin2coe.py, bin2hex.py, bin2mif.py   memory images for FPGA tools
-│   ├── rom2sv.py         converts build/bin/rom.bin into the case table of rtl/soc/rom.sv
+│   ├── rom2sv.py         writes rtl/soc/rom.sv from build/bin/rom.bin
 │   └── compare.py        compares two register or memory trace files
 └── build/                everything generated (ignored by git)
     ├── riscv/, dump/     compiled programs and their disassembly
@@ -169,40 +172,202 @@ the same name as an RTL file replaces it for that board; this is how the
 board-specific `configure.sv` (clock, memory sizes) and `tim.sv` (vendor RAM)
 are selected.
 
-After programming, the boot loader in the ROM waits for a program on the UART
+After programming, the boot program in the ROM waits for a program on UART0
 (115200 baud, 8N1). Compile the programs first with `make programs` (on
-Windows e.g. in WSL), then send one:
+Windows e.g. in WSL), then send one; `--console` / `-Console` names the serial
+port of UART1, whose output is printed:
 
 ```console
-fpga/upload.sh --program coremark --serial /dev/ttyUSB0      # Linux bash
-.\fpga\upload.ps1 -Program coremark -Serial COM3             # Windows PowerShell
+fpga/upload.sh --program coremark --serial /dev/ttyUSB0 --console /dev/ttyUSB1   # Linux bash
+.\fpga\upload.ps1 -Program coremark -Serial COM3 -Console COM4                 # Windows PowerShell
 ```
 
-Both scripts convert `build/riscv/<program>.riscv` into the same flat binary as
-`objcopy -O binary`, so they need neither the RISC-V toolchain nor Python. They
-send the first `--sram-size` / `-SramSize` bytes (default `0x80000`) with a
-progress bar and then print what the board answers until it has been silent for
-`--timeout` / `-Timeout` seconds (default 120). Without a valid port they list
-the available ones.
+Both scripts convert the segments of `build/riscv/<program>.riscv` that lie in
+the RAM into the same flat binary as `objcopy -O binary`, so they need neither
+the RISC-V toolchain nor Python. They send its length (32 bits, little endian)
+and then the binary, at most `--sram-size` / `-SramSize` bytes (default
+`0x80000`), with a progress bar. With a console port they then print the
+console until it has been silent for `--timeout` / `-Timeout` seconds
+(default 120). Without a valid port they list the available ones.
 
 If PowerShell refuses to run scripts, start them with
 `powershell -ExecutionPolicy Bypass -File fpga\run.ps1 vivado`.
 
 ## Memory map
 
-| Region | Base         | Description                      |
-|--------|--------------|----------------------------------|
-| ROM    | `0x00000000` | boot loader                      |
-| SPI    | `0x00100000` | SPI controller                   |
-| UART   | `0x01000000` | data (write transmits, read returns the received byte), `+0x04` receive interrupt flag |
-| CLINT  | `0x02000000` | `mtimecmp` at `+0x4000`, `mtime` at `+0xBFF8` |
-| ITIM   | `0x10000000` | instruction memory of the running program |
-| DTIM   | `0x20000000` | data memory of the running program |
-| RAM    | `0x80000000` | external memory, programs are loaded here |
-| tohost | `0x90000000` | end of simulation (testbench only) |
+| Region | Base         | Size   | Description                      |
+|--------|--------------|--------|----------------------------------|
+| ROM    | `0x00000000` | 4 KiB  | boot program                     |
+| CLINT  | `0x02000000` | 64 KiB | `msip` at `+0x0`, `mtimecmp` at `+0x4000`, `mtime` at `+0xBFF8` |
+| CLIC   | `0x02010000` | 64 KiB | interrupt controller             |
+| UART0  | `0x03000000` | 4 KiB  | boot UART, loads programs        |
+| UART1  | `0x03001000` | 4 KiB  | console UART                     |
+| SPI    | `0x03002000` | 4 KiB  | SPI master                       |
+| I2C    | `0x03003000` | 4 KiB  | I2C master                       |
+| GPIO   | `0x03004000` | 4 KiB  | 32-bit general purpose I/O       |
+| PWM    | `0x03005000` | 4 KiB  | 4-channel PWM                    |
+| WDT    | `0x03006000` | 4 KiB  | watchdog timer                   |
+| DMA    | `0x03007000` | 4 KiB  | DMA controller                   |
+| ITIM   | `0x10000000` | 1 MiB  | instruction memory of the running program, not on the bus |
+| DTIM   | `0x20000000` | 1 MiB  | data memory of the running program, not on the bus |
+| RAM    | `0x80000000` | 1 MiB  | external memory, programs are loaded here |
+| tohost | `0x90000000` |        | end of simulation (testbench only) |
 
+The map is defined once in `rtl/pkg/memory_map.sv`. An access to an unmapped
+address ends with a Wishbone error; the core does not raise an access fault for
+it, a load returns 0.
 Sizes and the clock frequencies are set in `rtl/configure.sv` and in the
 `fpga/<tool>/rtl/configure.sv` of each board.
+
+## System bus
+
+The SoC bus is Wishbone B4 in pipelined mode (`rtl/pkg/wishbone.sv`): `cyc`,
+`stb`, `we`, `sel`, `adr`, `dat` from the master, `ack`, `err`, `stall`, `dat`
+from the slave. `wb_master.sv` turns the core's memory requests into Wishbone
+cycles, `wb_arbiter.sv` shares the bus between the core and the DMA controller
+(round robin per transfer), and `wb_decoder.sv` selects the slave from the
+memory map. Each master has at most one transfer outstanding; every slave
+accepts a request at once (`stall` is 0) and acknowledges it one or more cycles
+later. Registers are 32 bits wide at word addresses.
+
+The DMA controller reaches the RAM and the peripherals but not ITIM and DTIM,
+which belong to the core.
+
+## Interrupts
+
+The CLINT drives the timer and software interrupts of the core (`mtip`,
+`msip`). All peripheral interrupts go to the CLIC, which drives the external
+interrupt (`meip`) for the highest pending, enabled source whose level is above
+both the level of the interrupt being handled and the threshold. A handler
+reads `CLAIM`, which returns the source and raises the current level to the
+level of that source, and writes the source back to `CLAIM` when it is done.
+With `mstatus.MIE` set again after the claim, a source with a higher level
+preempts the handler.
+
+| Source | Peripheral | Source | Peripheral |
+|--------|------------|--------|------------|
+| 0      | UART0      | 4      | GPIO       |
+| 1      | UART1      | 5      | DMA        |
+| 2      | SPI        | 6      | WDT        |
+| 3      | I2C        | 7      | PWM        |
+
+| CLIC offset | Register | Description |
+|-------------|----------|-------------|
+| `0x0000` | `CFG`     | read only, bits 4:1 number of level bits (3) |
+| `0x0004` | `INFO`    | read only, number of sources (8) |
+| `0x0008` | `THRESH`  | interrupt level threshold (bits 7:0) |
+| `0x000C` | `CLAIM`   | read: claim the next source (`-1` if none); write: complete the source |
+| `0x0010` | `LEVEL`   | read only, current interrupt level, 0 when no interrupt is handled |
+| `0x1000 + 4n` | `INT[n]` | byte 0 bit 0 pending, byte 1 bit 0 enable, byte 2 bit 1 edge triggered, byte 2 bit 2 active low or falling edge, byte 3 bits 7:5 level |
+
+Levels are 8-bit values whose unimplemented low bits read as 1, so level field
+0 is the 8-bit level `0x1F`. Equal levels are ordered by the source number,
+higher first. Level-triggered sources follow their input; edge-triggered
+sources stay pending until they are claimed or the pending bit is written 0.
+
+## Peripheral registers
+
+Offsets are relative to the base of the peripheral. "W1C" bits are cleared by
+writing 1.
+
+| UART | Register | Description |
+|------|----------|-------------|
+| `0x0` | `DATA`   | read: received byte, clears "received"; write: transmit a byte, the write waits while the transmit buffer is full |
+| `0x4` | `STATUS` | bit 0 received (W1C), bit 1 overrun (W1C), bit 2 transmit buffer free, bit 3 transmitting |
+| `0x8` | `CTRL`   | bit 0 receive interrupt enable, bit 1 transmit-free interrupt enable |
+| `0xC` | `DIV`    | clock cycles per bit, reset value `CPU_FREQ / BAUDRATE` |
+
+| SPI | Register | Description |
+|-----|----------|-------------|
+| `0x0` | `DATA`   | read: last received byte; write: start a full-duplex transfer of a byte, waits while a transfer runs |
+| `0x4` | `STATUS` | bit 0 busy, bit 1 done (W1C) |
+| `0x8` | `CTRL`   | bit 0 slave select active, bit 1 CPOL, bit 2 CPHA, bit 3 interrupt enable |
+| `0xC` | `DIV`    | clock cycles per half SCLK period, reset value `CPU_FREQ / (2 * PER_FREQ)` |
+
+| I2C | Register | Description |
+|-----|----------|-------------|
+| `0x00` | `DATA`   | read: last received byte; write: byte for the next write command |
+| `0x04` | `CMD`    | write: bit 0 start, bit 1 stop, bit 2 write, bit 3 read, bit 4 NACK after the read; executed in this order |
+| `0x08` | `STATUS` | bit 0 busy, bit 1 NACK received, bit 2 done (W1C) |
+| `0x0C` | `CTRL`   | bit 0 interrupt enable |
+| `0x10` | `DIV`    | clock cycles per quarter SCL period, reset value `CPU_FREQ / (4 * I2C_FREQ)` |
+
+The I2C master drives SCL and SDA open drain and waits while a slave
+stretches the clock.
+
+| GPIO | Register | Description |
+|------|----------|-------------|
+| `0x00` | `IN`      | synchronized input pins |
+| `0x04` | `OUT`     | output values |
+| `0x08` | `OE`      | output enables |
+| `0x0C` | `IE`      | interrupt enables |
+| `0x10` | `EDGE`    | 0 rising, 1 falling edge sets the pending bit |
+| `0x14` | `PENDING` | edge seen (W1C) |
+| `0x18` | `SET`     | write: set output bits |
+| `0x1C` | `CLEAR`   | write: clear output bits |
+
+| PWM | Register | Description |
+|-----|----------|-------------|
+| `0x00` | `CTRL`    | bit 0 enable, bit 1 interrupt enable |
+| `0x04` | `PERIOD`  | period in clock cycles minus 1 |
+| `0x08` | `STATUS`  | bit 0 period end (W1C) |
+| `0x0C` | `COUNT`   | read only, counter |
+| `0x10 + 4n` | `DUTY[n]` | clock cycles output `n` is high in each period, taken over at the period end |
+
+| WDT | Register | Description |
+|-----|----------|-------------|
+| `0x00` | `CTRL`    | bit 0 enable, bit 1 reset at the second timeout |
+| `0x04` | `TIMEOUT` | clock cycles until a timeout, reset value `CPU_FREQ` |
+| `0x08` | `KICK`    | write `0x5A5A5A5A` to restart the counter and clear the timeout |
+| `0x0C` | `COUNT`   | read only, remaining cycles |
+| `0x10` | `STATUS`  | bit 0 timeout (W1C, interrupt), bit 1 last reset by the watchdog (W1C), bit 2 boot strap |
+
+The first timeout raises the interrupt and restarts the counter. A second
+timeout without a kick resets the core and all peripherals (not the external
+memory controller) when bit 1 of `CTRL` is set.
+
+| DMA | Register | Description |
+|-----|----------|-------------|
+| `0x00` | `SRC`    | source address |
+| `0x04` | `DST`    | destination address |
+| `0x08` | `COUNT`  | number of transfers |
+| `0x0C` | `CTRL`   | bit 0 start (reads 1 while busy, write 0 stops), bits 2:1 size (byte, half, word), bit 3 increment source, bit 4 increment destination, bit 5 interrupt enable, bits 7:6 request (none, UART1 received, UART1 transmit free, SPI idle) |
+| `0x10` | `STATUS` | bit 0 busy, bit 1 done (W1C), bit 2 bus error (W1C) |
+
+`SRC`, `DST` and `COUNT` can only be written while the channel is stopped. With
+a request selected, each transfer waits until the request is active.
+
+## Boot
+
+The ROM holds one boot program, `sw/rom.S`, for simulation and hardware.
+`scripts/rom2sv.py` writes `rtl/soc/rom.sv` from `build/bin/rom.bin` after
+`make programs`. The program clears the registers and reads the watchdog
+status:
+
+- After a watchdog reset or with the boot strap set (the `boot` input of the
+  SoC, set by the testbench whose memory model already holds the program), it
+  jumps to the RAM at `0x80000000`.
+- Otherwise it loads a program over UART0: the length as a 32-bit
+  little-endian number and then the bytes, which it writes to the RAM from
+  `0x80000000`. Every received byte is a UART0 interrupt through the CLIC,
+  claimed and completed by the trap handler of the ROM. After the last byte it
+  disables the interrupts again, sets `mtvec` and the registers it used back
+  to 0, executes `fence.i` and jumps to the program.
+
+## Board connections
+
+| Signal | Nexys 4 DDR | DE23-Lite |
+|--------|-------------|-----------|
+| UART0 (boot) | USB-UART | USB-UART |
+| UART1 (console) | Pmod JA: 2 TX, 3 RX (Pmod USBUART pinout) | GPIO header: `GPIO_D[0]` TX, `GPIO_D[1]` RX |
+| SPI | Pmod JB: 1 SS, 2 MOSI, 3 MISO, 4 SCLK | GPIO header: `GPIO_D[2]` SS, `[3]` MOSI, `[4]` MISO, `[5]` SCLK |
+| I2C | Pmod JC: 3 SCL, 4 SDA, internal pull-ups | on-board I2C bus of the HDMI transmitter and the ADC (`FPGA_I2C_SCL`, `FPGA_I2C_SDA`) |
+| PWM 0-3 | Pmod JD 1-4 | GPIO header: `GPIO_D[6]` to `GPIO_D[9]` |
+| GPIO inputs | 15:0 switches, 20:16 buttons C, U, L, R, D | 9:0 switches, 12:10 KEY[3:1] (pressed = 1) |
+| GPIO outputs | 15:0 LEDs | 9:0 LEDR |
+
+On the DE23-Lite, UART1 needs a 3.3 V USB-UART adapter on the GPIO header
+(`GPIO_D[0]` is the FPGA's TX).
 
 ## Results
 
@@ -217,26 +382,26 @@ cpu-benchmark, 10 iterations):
 ## FPGA resources
 
 Utilization after place and route with `fpga/<tool>/synthesis.tcl` (CPU at
-25 MHz). "Whole design" includes the SoC (bus, CLINT, UART, SPI, ROM, TIM) and
+25 MHz). "Whole design" includes the SoC (bus, CLIC, CLINT, peripherals, ROM, TIM) and
 the external memory controller; "CPU" is the core alone (`soc_comp/cpu_comp`).
 
-Digilent Nexys 4 DDR (xc7a100tcsg324-1), Vivado 2026.1, worst setup slack 0.586 ns:
+Digilent Nexys 4 DDR (xc7a100tcsg324-1), Vivado 2026.1, worst setup slack 0.747 ns:
 
 | Resource | Whole design | CPU | Device |
 |----------|-------------:|----:|-------:|
-| LUTs | 10,903 | 9,544 | 63,400 |
+| LUTs | 12,119 | 9,544 | 63,400 |
 | LUTs as memory | 652 | 652 | 19,000 |
-| Registers (FFs) | 5,769 | 4,059 | 126,800 |
-| Block RAM (36 Kb tiles) | 67 | 3 | 135 |
+| Registers (FFs) | 7,044 | 4,059 | 126,800 |
+| Block RAM (36 Kb tiles) | 67.5 | 3 | 135 |
 | DSP48E1 | 4 | 4 | 240 |
 
-Terasic DE23-Lite (A3CZ135BB18AE7S), Quartus Prime Pro 26.3, worst setup slack 1.627 ns:
+Terasic DE23-Lite (A3CZ135BB18AE7S), Quartus Prime Pro 26.3, worst setup slack 1.656 ns:
 
 | Resource | Whole design | CPU | Device |
 |----------|-------------:|----:|-------:|
-| ALMs | 9,218 | 7,532 | 45,800 |
-| ALUTs | 13,789 | 11,382 | – |
-| Registers | 8,843 | 7,500 | – |
+| ALMs | 10,597 | 7,532 | 45,800 |
+| ALUTs | 15,677 | 11,382 | – |
+| Registers | 10,142 | 7,500 | – |
 | M20K blocks | 134 | 6 | 353 |
 | Block memory bits | 2,158,592 | 61,440 | 7,229,440 |
 | DSP blocks | 2 | 2 | 184 |

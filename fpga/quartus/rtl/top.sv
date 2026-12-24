@@ -1,12 +1,16 @@
 import configure::*;
-import wires::*;
+import wishbone::*;
 
 module top (
   input         CLOCK0_50,
   input  [ 3:0] KEY,
+  input  [ 9:0] SW,
   output [ 9:0] LEDR,
   input         FPGA_UART_RX,
   output        FPGA_UART_TX,
+  inout         FPGA_I2C_SCL,
+  inout         FPGA_I2C_SDA,
+  inout  [ 9:0] GPIO_D,
   output        DRAM_CLK,
   output        DRAM_CKE,
   output [ 1:0] DRAM_BA,
@@ -28,22 +32,33 @@ module top (
   logic       RESET;
   logic [1:0] CLEAR;
 
-  logic SCLK;
-  logic MOSI;
-  logic MISO;
-  logic SS;
+  logic        UART1_TX;
+  logic        SPI_SCLK;
+  logic        SPI_MOSI;
+  logic        SPI_SS;
+  logic [ 3:0] PWM;
+  logic        I2C_SCL_OE;
+  logic        I2C_SDA_OE;
+  logic [31:0] GPIO_I;
+  logic [31:0] GPIO_O;
 
-  mem_in_type  ram_in;
-  mem_out_type ram_out;
-  mem_in_type  sdram_in;
-  mem_out_type sdram_out;
+  wb_in_type  ram_in;
+  wb_out_type ram_out;
+  wb_in_type  sdram_in;
+  wb_out_type sdram_out;
 
-  initial begin
-    SCLK = 0;
-    MOSI = 0;
-    MISO = 0;
-    SS   = 0;
-  end
+  assign GPIO_I = {19'b0, ~KEY[3:1], SW};
+
+  assign GPIO_D[0]   = UART1_TX;
+  assign GPIO_D[1]   = 1'bz;
+  assign GPIO_D[2]   = SPI_SS;
+  assign GPIO_D[3]   = SPI_MOSI;
+  assign GPIO_D[4]   = 1'bz;
+  assign GPIO_D[5]   = SPI_SCLK;
+  assign GPIO_D[9:6] = PWM;
+
+  assign FPGA_I2C_SCL = I2C_SCL_OE ? 1'b0 : 1'bz;
+  assign FPGA_I2C_SDA = I2C_SDA_OE ? 1'b0 : 1'bz;
 
   pll pll_cpu_comp (
     .refclk  (CLOCK0_50),
@@ -65,17 +80,28 @@ module top (
   end
 
   soc soc_comp (
-    .reset  (RESET),
-    .clear  (CLEAR[0]),
-    .clock  (CLOCK_CPU),
-    .sclk   (SCLK),
-    .mosi   (MOSI),
-    .miso   (MISO),
-    .ss     (SS),
-    .rx     (FPGA_UART_RX),
-    .tx     (FPGA_UART_TX),
-    .ram_in (ram_in),
-    .ram_out(ram_out)
+    .reset     (RESET),
+    .clear     (CLEAR[0]),
+    .clock     (CLOCK_CPU),
+    .boot      (1'b0),
+    .uart0_rx  (FPGA_UART_RX),
+    .uart0_tx  (FPGA_UART_TX),
+    .uart1_rx  (GPIO_D[1]),
+    .uart1_tx  (UART1_TX),
+    .spi_sclk  (SPI_SCLK),
+    .spi_mosi  (SPI_MOSI),
+    .spi_miso  (GPIO_D[4]),
+    .spi_ss    (SPI_SS),
+    .i2c_scl_i (FPGA_I2C_SCL),
+    .i2c_sda_i (FPGA_I2C_SDA),
+    .i2c_scl_oe(I2C_SCL_OE),
+    .i2c_sda_oe(I2C_SDA_OE),
+    .gpio_i    (GPIO_I),
+    .gpio_o    (GPIO_O),
+    .gpio_oe   (),
+    .pwm_o     (PWM),
+    .ram_in    (ram_in),
+    .ram_out   (ram_out)
   );
 
   always_ff @(posedge CLOCK_CPU) begin
@@ -83,20 +109,7 @@ module top (
     ram_out  <= sdram_out;
   end
 
-  logic [9:0] REG_LED = 0;
-
-  always_ff @(posedge CLOCK_CPU) begin
-    if (RESET == 0) begin
-      REG_LED <= 0;
-    end
-    else begin
-      if (ram_in.mem_valid) begin
-        REG_LED[9:0] <= ram_in.mem_addr[18:9];
-      end
-    end
-  end
-
-  assign LEDR     = ~REG_LED;
+  assign LEDR     = ~GPIO_O[9:0];
   assign DRAM_CLK = CLOCK_SDR;
 
   sdram sdram_comp (

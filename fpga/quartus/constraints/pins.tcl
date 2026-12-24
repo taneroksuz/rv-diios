@@ -17,6 +17,30 @@ set_location_assignment PIN_BK10 -to KEY[2]
 set_location_assignment PIN_W12  -to KEY[3]
 
 #============================================================
+# SW
+#============================================================
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[0]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[1]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[2]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[3]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[4]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[5]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[6]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[7]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[8]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[9]
+set_location_assignment PIN_A37  -to SW[0]
+set_location_assignment PIN_B37  -to SW[1]
+set_location_assignment PIN_B26  -to SW[2]
+set_location_assignment PIN_A42  -to SW[3]
+set_location_assignment PIN_K32  -to SW[4]
+set_location_assignment PIN_A26  -to SW[5]
+set_location_assignment PIN_B27  -to SW[6]
+set_location_assignment PIN_A29  -to SW[7]
+set_location_assignment PIN_D32  -to SW[8]
+set_location_assignment PIN_A34  -to SW[9]
+
+#============================================================
 # LED
 #============================================================
 set_instance_assignment -name IO_STANDARD "1.2-V" -to LEDR[0]
@@ -165,3 +189,35 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to FPGA_UART_TX
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to FPGA_UART_RX
 set_location_assignment PIN_J1   -to FPGA_UART_TX
 set_location_assignment PIN_BH10 -to FPGA_UART_RX
+
+#============================================================
+# I2C for HDMI and ADC
+#============================================================
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to FPGA_I2C_SCL
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to FPGA_I2C_SDA
+set_location_assignment PIN_M2   -to FPGA_I2C_SCL
+set_location_assignment PIN_N2   -to FPGA_I2C_SDA
+
+#============================================================
+# GPIO
+#============================================================
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[3]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[4]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[5]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[6]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[7]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[8]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to GPIO_D[9]
+set_location_assignment PIN_B3   -to GPIO_D[0]
+set_location_assignment PIN_C2   -to GPIO_D[1]
+set_location_assignment PIN_D18  -to GPIO_D[2]
+set_location_assignment PIN_F3   -to GPIO_D[3]
+set_location_assignment PIN_W9   -to GPIO_D[4]
+set_location_assignment PIN_K7   -to GPIO_D[5]
+set_location_assignment PIN_F7   -to GPIO_D[6]
+set_location_assignment PIN_H7   -to GPIO_D[7]
+set_location_assignment PIN_B8   -to GPIO_D[8]
+set_location_assignment PIN_B5   -to GPIO_D[9]

@@ -1,23 +1,28 @@
 import configure::*;
 import wires::*;
+import wishbone::*;
 
 module testbench ();
 
   timeunit 1ns;
   timeprecision 1ps;
 
-  logic       reset;
-  logic       clock;
-  logic       sclk;
-  logic       mosi;
-  logic       miso;
-  logic       ss;
-  logic       rx;
-  logic       tx;
-  logic [1:0] clear;
+  logic        reset;
+  logic        clock;
+  logic        uart0_tx;
+  logic        uart1_tx;
+  logic        spi_sclk;
+  logic        spi_mosi;
+  logic        spi_ss;
+  logic        i2c_scl_oe;
+  logic        i2c_sda_oe;
+  logic [31:0] gpio_o;
+  logic [31:0] gpio_oe;
+  logic [ 3:0] pwm_o;
+  logic [ 1:0] clear;
 
-  mem_in_type  ram_in;
-  mem_out_type ram_out;
+  wb_in_type  ram_in;
+  wb_out_type ram_out;
 
   logic [31:0] host[0:0];
 
@@ -171,17 +176,28 @@ module testbench ();
   end
 
   soc soc_comp (
-    .reset  (reset),
-    .clear  (clear[0]),
-    .clock  (clock),
-    .sclk   (sclk),
-    .mosi   (mosi),
-    .miso   (miso),
-    .ss     (ss),
-    .rx     (rx),
-    .tx     (tx),
-    .ram_in (ram_in),
-    .ram_out(ram_out)
+    .reset     (reset),
+    .clear     (clear[0]),
+    .clock     (clock),
+    .boot      (1'b1),
+    .uart0_rx  (1'b1),
+    .uart0_tx  (uart0_tx),
+    .uart1_rx  (1'b1),
+    .uart1_tx  (uart1_tx),
+    .spi_sclk  (spi_sclk),
+    .spi_mosi  (spi_mosi),
+    .spi_miso  (spi_mosi),
+    .spi_ss    (spi_ss),
+    .i2c_scl_i (~i2c_scl_oe),
+    .i2c_sda_i (~i2c_sda_oe),
+    .i2c_scl_oe(i2c_scl_oe),
+    .i2c_sda_oe(i2c_sda_oe),
+    .gpio_i    (gpio_o),
+    .gpio_o    (gpio_o),
+    .gpio_oe   (gpio_oe),
+    .pwm_o     (pwm_o),
+    .ram_in    (ram_in),
+    .ram_out   (ram_out)
   );
 
   ram ram_comp (

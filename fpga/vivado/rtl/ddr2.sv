@@ -870,28 +870,29 @@ endmodule
 
 import configure::*;
 import wires::*;
+import wishbone::*;
 
 module ddr2 (
-  input  logic               reset_cpu,
-  input  logic               clock_cpu,
-  input  logic               clock_ddr,
-  input  mem_in_type         ddr2_in,
-  output mem_out_type        ddr2_out,
-  output logic        [12:0] ddr2_addr,
-  output logic        [ 2:0] ddr2_ba,
-  output logic               ddr2_ras_n,
-  output logic               ddr2_cas_n,
-  output logic               ddr2_we_n,
-  output logic               ddr2_ck_p,
-  output logic               ddr2_ck_n,
-  output logic               ddr2_cke,
-  output logic               ddr2_cs_n,
-  output logic        [ 1:0] ddr2_dm,
-  output logic               ddr2_odt,
-  inout  wire         [15:0] ddr2_dq,
-  inout  wire         [ 1:0] ddr2_dqs_p,
-  inout  wire         [ 1:0] ddr2_dqs_n,
-  output logic               ddr2_complete
+  input  logic              reset_cpu,
+  input  logic              clock_cpu,
+  input  logic              clock_ddr,
+  input  wb_in_type         ddr2_in,
+  output wb_out_type        ddr2_out,
+  output logic       [12:0] ddr2_addr,
+  output logic       [ 2:0] ddr2_ba,
+  output logic              ddr2_ras_n,
+  output logic              ddr2_cas_n,
+  output logic              ddr2_we_n,
+  output logic              ddr2_ck_p,
+  output logic              ddr2_ck_n,
+  output logic              ddr2_cke,
+  output logic              ddr2_cs_n,
+  output logic       [ 1:0] ddr2_dm,
+  output logic              ddr2_odt,
+  inout  wire        [15:0] ddr2_dq,
+  inout  wire        [ 1:0] ddr2_dqs_p,
+  inout  wire        [ 1:0] ddr2_dqs_n,
+  output logic              ddr2_complete
 );
   timeunit 1ns;
   timeprecision 1ps;
@@ -916,11 +917,26 @@ module ddr2 (
   logic        phase_step;
   logic        phase_done;
 
+  mem_in_type  ddr2_cdc_in;
+  mem_out_type ddr2_cdc_out;
+
+  always_comb begin
+    ddr2_cdc_in           = init_mem_in;
+    ddr2_cdc_in.mem_valid = ddr2_in.cyc & ddr2_in.stb;
+    ddr2_cdc_in.mem_addr  = ddr2_in.adr;
+    ddr2_cdc_in.mem_wdata = ddr2_in.dat;
+    ddr2_cdc_in.mem_wstrb = ddr2_in.we ? ddr2_in.sel : 4'h0;
+    ddr2_out.ack          = ddr2_cdc_out.mem_ready & ~ddr2_cdc_out.mem_error;
+    ddr2_out.err          = ddr2_cdc_out.mem_ready & ddr2_cdc_out.mem_error;
+    ddr2_out.stall        = 0;
+    ddr2_out.dat          = ddr2_cdc_out.mem_rdata;
+  end
+
   cdc cdc_comp (
     .src_clk    (clock_cpu),
     .src_rstn   (reset_cpu),
-    .src_mem_in (ddr2_in),
-    .src_mem_out(ddr2_out),
+    .src_mem_in (ddr2_cdc_in),
+    .src_mem_out(ddr2_cdc_out),
     .dst_clk    (clock_mem),
     .dst_rstn   (reset_mem),
     .dst_mem_in (ddr2_ctrl_in),

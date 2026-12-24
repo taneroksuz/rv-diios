@@ -1,27 +1,31 @@
 #!/bin/bash
 #
 # Sends a program to the boot loader of the programmed FPGA board over the
-# UART and prints what the board answers. Runs from any directory and needs
-# neither the RISC-V toolchain nor Python: the ELF file is converted to the
-# same flat binary as "objcopy -O binary".
+# boot UART (UART0) and, with --console, prints what the board writes to its
+# console UART (UART1). Runs from any directory and needs neither the RISC-V
+# toolchain nor Python: the segments of the ELF file inside the RAM are
+# converted to the same flat binary as "objcopy -O binary".
 #
 #   fpga/upload.sh [--program coremark] [--serial /dev/ttyUSB0]
-#                  [--sram-size 0x80000] [--timeout 120]
+#                  [--console /dev/ttyUSB1] [--sram-size 0x80000] [--timeout 120]
 #
 # --program is the name of build/riscv/<name>.riscv, compiled beforehand with
-# "make programs". Only the first --sram-size bytes (hexadecimal) are sent. The answer of the
-# board is printed until it has been silent for --timeout seconds.
+# "make programs". Segments in the first --sram-size bytes (hexadecimal) of
+# the RAM at 0x80000000 are sent, preceded by their length as a 32-bit
+# little-endian number. The console is printed until it has been silent for
+# --timeout seconds.
 
 set -e
 set -o pipefail
 
 usage() {
-  echo "usage: $0 [--program NAME] [--serial PORT] [--sram-size BYTES] [--timeout SECONDS]" >&2
+  echo "usage: $0 [--program NAME] [--serial PORT] [--console PORT] [--sram-size BYTES] [--timeout SECONDS]" >&2
   exit 2
 }
 
 PROGRAM=coremark
 SERIAL=/dev/ttyUSB0
+CONSOLE=
 SRAM_SIZE=0x80000
 TIMEOUT=120
 
@@ -30,6 +34,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --program) PROGRAM=$2 ;;
     --serial) SERIAL=$2 ;;
+    --console) CONSOLE=$2 ;;
     --sram-size) SRAM_SIZE=$2 ;;
     --timeout) TIMEOUT=$2 ;;
     *) usage ;;
@@ -45,10 +50,15 @@ if [ ! -f "$ELF" ]; then
   echo "$ELF does not exist, compile the programs first with 'make programs'" >&2
   exit 1
 fi
-if [ ! -c "$SERIAL" ]; then
-  echo "$SERIAL is not a serial port, available: $(ls /dev/ttyUSB* /dev/ttyACM* 2> /dev/null | tr '\n' ' ')" >&2
-  exit 1
-fi
+for PORT in "$SERIAL" $CONSOLE; do
+  if [ ! -c "$PORT" ]; then
+    echo "$PORT is not a serial port, available: $(ls /dev/ttyUSB* /dev/ttyACM* 2> /dev/null | tr '\n' ' ')" >&2
+    exit 1
+  fi
+done
+
+RAM_BASE=$((0x80000000))
+SIZE=$((16#${SRAM_SIZE#0[xX]}))
 
 read_uint() {
   od -An -t "u$2" -j "$1" -N "$2" "$ELF" | tr -d ' '
@@ -70,14 +80,17 @@ elf_to_binary() {
   phnum=$(read_uint 44 2)
   for ((i = 0; i < phnum; i++)); do
     header=$((phoff + i * phentsize))
-    if [ "$(read_uint "$header" 4)" = 1 ] && [ "$(read_uint $((header + 16)) 4)" -gt 0 ]; then
+    local address
+    address=$(read_uint $((header + 12)) 4)
+    if [ "$(read_uint "$header" 4)" = 1 ] && [ "$(read_uint $((header + 16)) 4)" -gt 0 ] &&
+      ((address >= RAM_BASE && address < RAM_BASE + SIZE)); then
       offsets+=("$(read_uint $((header + 4)) 4)")
-      addresses+=("$(read_uint $((header + 12)) 4)")
+      addresses+=("$address")
       sizes+=("$(read_uint $((header + 16)) 4)")
     fi
   done
   if [ ${#offsets[@]} -eq 0 ]; then
-    echo "$ELF has no loadable segment" >&2
+    echo "$ELF has no loadable segment in the RAM" >&2
     exit 1
   fi
   local low=${addresses[0]} high=0
@@ -116,13 +129,20 @@ progress() {
 
 elf_to_binary
 
-SIZE=$((16#${SRAM_SIZE#0[xX]}))
 LENGTH=$(stat -c %s "$BIN")
 if ((SIZE > LENGTH)); then SIZE=$LENGTH; fi
 
-stty -F "$SERIAL" 115200 cs8 -cstopb -parenb clocal -crtscts -ixon -ixoff raw -echo min 0 time 10
+for PORT in "$SERIAL" $CONSOLE; do
+  stty -F "$PORT" 115200 cs8 -cstopb -parenb clocal -crtscts -ixon -ixoff raw -echo min 0 time 10
+done
 exec 3<> "$SERIAL"
+if [ -n "$CONSOLE" ]; then
+  exec 5< "$CONSOLE"
+  dd bs=4096 count=1 status=none <&5 > /dev/null || true
+fi
 exec 4>&1
+
+printf "$(printf '\\x%02x\\x%02x\\x%02x\\x%02x' $((SIZE & 255)) $((SIZE >> 8 & 255)) $((SIZE >> 16 & 255)) $((SIZE >> 24 & 255)))" >&3
 
 CHUNK=256
 START=$(now_us)
@@ -136,13 +156,16 @@ while ((SENT < SIZE)); do
 done
 echo
 
-IDLE=0
-while ((IDLE < TIMEOUT)); do
-  if (($(dd bs=4096 count=1 status=none <&3 | tee /dev/fd/4 | wc -c) > 0)); then
-    IDLE=0
-  else
-    IDLE=$((IDLE + 1))
-  fi
-done
+if [ -n "$CONSOLE" ]; then
+  IDLE=0
+  while ((IDLE < TIMEOUT)); do
+    if (($(dd bs=4096 count=1 status=none <&5 | tee /dev/fd/4 | wc -c) > 0)); then
+      IDLE=0
+    else
+      IDLE=$((IDLE + 1))
+    fi
+  done
+  exec 5<&-
+fi
 
 exec 3>&- 4>&-
