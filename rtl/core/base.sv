@@ -614,6 +614,10 @@ module base (
               instr_str = "mret";
               mret      = 1;
             end
+            csr_dret: begin
+              instr_str = "dret";
+              mret      = 1;
+            end
             csr_wfi: begin
               instr_str = "wfi";
               wfi       = 1;

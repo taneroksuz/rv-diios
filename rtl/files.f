@@ -46,4 +46,6 @@ rtl/soc/gpio.sv
 rtl/soc/pwm.sv
 rtl/soc/wdt.sv
 rtl/soc/dma.sv
+rtl/soc/dtm.sv
+rtl/soc/dm.sv
 rtl/soc/soc.sv

@@ -51,6 +51,7 @@ module issue_stage (
     hazard_in.clear = a.m.calc0.op.fence | csr_out.trap | csr_out.mret | btac_out.pred_miss0 | btac_out.pred_miss1 |
         clear;
     hazard_in.stall = d.i.stall | d.e.stall | d.m.stall;
+    hazard_in.single = csr_out.step;
 
     v.calc0 = hazard_out.calc0;
     v.calc1 = hazard_out.calc1;

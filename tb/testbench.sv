@@ -196,6 +196,10 @@ module testbench ();
     .gpio_o    (gpio_o),
     .gpio_oe   (gpio_oe),
     .pwm_o     (pwm_o),
+    .jtag_tck  (1'b0),
+    .jtag_tms  (1'b1),
+    .jtag_tdi  (1'b0),
+    .jtag_tdo  (),
     .ram_in    (ram_in),
     .ram_out   (ram_out)
   );

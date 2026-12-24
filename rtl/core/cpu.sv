@@ -16,7 +16,8 @@ module cpu (
   input  logic        [ 0:0] meip,
   input  logic        [ 0:0] msip,
   input  logic        [ 0:0] mtip,
-  input  logic        [63:0] mtime
+  input  logic        [63:0] mtime,
+  input  logic        [ 0:0] haltreq
 );
   timeunit 1ns;
   timeprecision 1ps;
@@ -306,7 +307,8 @@ module cpu (
     .meip   (meip),
     .msip   (msip),
     .mtip   (mtip),
-    .mtime  (mtime)
+    .mtime  (mtime),
+    .haltreq(haltreq)
   );
 
   fetch_stage fetch_stage_comp (

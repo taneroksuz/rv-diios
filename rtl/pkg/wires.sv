@@ -520,6 +520,7 @@ package wires;
     instruction_type instr1;
     logic [0:0]      clear;
     logic [0:0]      stall;
+    logic [0:0]      single;
   } hazard_in_type;
 
   typedef struct packed {
@@ -893,6 +894,7 @@ package wires;
     logic [0:0]  irpt;
     logic [31:0] npc;
     logic [0:0]  mret;
+    logic [0:0]  dret;
     logic [0:0]  exception;
     logic [31:0] epc;
     logic [7:0]  ecause;
@@ -907,6 +909,8 @@ package wires;
     logic [31:0] mepc;
     logic [31:0] cdata;
     logic [1:0]  fs;
+    logic [0:0]  dmode;
+    logic [0:0]  step;
   } csr_out_type;
 
   typedef struct packed {

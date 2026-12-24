@@ -130,17 +130,19 @@ module memory_stage (
     interrupt = csr_out.irpt & (v.calc0.op.valid | v.calc1.op.valid) & ~(
         v.calc0.op.cwren | v.calc1.op.cwren | v.calc0.op.mret | v.calc0.op.exception | v.calc1.op.exception);
 
-    dmem0_in.mem_valid = (a.e.calc0.op.load | a.e.calc0.op.store) & ~interrupt;
+    dmem0_in.mem_valid = (a.e.calc0.op.load |
+                          a.e.calc0.op.store) & ~interrupt & ~(csr_out.step & (v.calc0.op.valid | v.calc1.op.valid));
     dmem0_in.mem_instr = 0;
-    dmem0_in.mem_mode  = 0;
-    dmem0_in.mem_addr  = a.e.calc0.address;
+    dmem0_in.mem_mode = 0;
+    dmem0_in.mem_addr = a.e.calc0.address;
     dmem0_in.mem_wdata = a.e.calc0.sdata;
     dmem0_in.mem_wstrb = (a.e.calc0.op.load) == 1 ? 4'h00 : a.e.calc0.byteenable;
 
-    dmem1_in.mem_valid = (a.e.calc1.op.load | a.e.calc1.op.store) & ~interrupt;
+    dmem1_in.mem_valid = (a.e.calc1.op.load |
+                          a.e.calc1.op.store) & ~interrupt & ~(csr_out.step & (v.calc0.op.valid | v.calc1.op.valid));
     dmem1_in.mem_instr = 0;
-    dmem1_in.mem_mode  = 0;
-    dmem1_in.mem_addr  = a.e.calc1.address;
+    dmem1_in.mem_mode = 0;
+    dmem1_in.mem_addr = a.e.calc1.address;
     dmem1_in.mem_wdata = a.e.calc1.sdata;
     dmem1_in.mem_wstrb = (a.e.calc1.op.load) == 1 ? 4'h00 : a.e.calc1.byteenable;
 
@@ -156,6 +158,7 @@ module memory_stage (
     end
 
     csr_ein.mret      = v.calc0.op.mret;
+    csr_ein.dret      = v.calc0.op.mret & (v.calc0.caddr == csr_dret);
     csr_ein.exception = v.calc0.op.exception | v.calc1.op.exception;
     csr_ein.epc       = v.calc0.op.exception ? v.calc0.pc : v.calc1.pc;
     csr_ein.ecause    = v.calc0.op.exception ? v.calc0.ecause : v.calc1.ecause;

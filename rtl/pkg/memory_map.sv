@@ -33,6 +33,12 @@ package memory_map;
   localparam logic [31:0] RAM_BASE = 32'h80000000;
   localparam logic [31:0] RAM_MASK = 32'hFFF00000;
 
+  localparam logic [31:0] DEBUG_BASE = 32'hFFFFF800;
+  localparam logic [31:0] DEBUG_MASK = 32'hFFFFF800;
+
+  localparam logic [31:0] DEBUG_HALT      = 32'hFFFFF900;
+  localparam logic [31:0] DEBUG_EXCEPTION = 32'hFFFFF904;
+
   localparam IRQ_UART0 = 0;
   localparam IRQ_UART1 = 1;
   localparam IRQ_SPI   = 2;

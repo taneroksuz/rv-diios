@@ -132,6 +132,12 @@ module execute_stage (
       v.calc0.ecause       = except_env_call_mach;
       v.calc0.etval        = v.calc0.instr;
     end
+    else if (v.calc0.op.mret == 1 && v.calc0.caddr == csr_dret && csr_out.dmode == 0) begin
+      v.calc0.op.exception = 1;
+      v.calc0.op.mret      = 0;
+      v.calc0.ecause       = except_illegal_instruction;
+      v.calc0.etval        = v.calc0.instr;
+    end
     else begin
       v.calc0.op.exception = agu0_out.exception;
       v.calc0.ecause       = agu0_out.ecause;

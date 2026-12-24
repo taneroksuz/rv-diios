@@ -207,6 +207,7 @@ module hazard_ctrl (
     v.single = v.single | (calc0.op.load & calc1.op.store);
     v.single = v.single | (calc0.op.division & calc1.op.division);
     v.single = v.single | (calc0.op.mult & calc1.op.mult);
+    v.single = v.single | hazard_in.single;
 
     if (v.count > 1) begin
       if (v.single == 1) begin

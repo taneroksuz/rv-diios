@@ -24,6 +24,10 @@ module soc (
   output logic       [31:0] gpio_o,
   output logic       [31:0] gpio_oe,
   output logic       [ 3:0] pwm_o,
+  input  logic              jtag_tck,
+  input  logic              jtag_tms,
+  input  logic              jtag_tdi,
+  output logic              jtag_tdo,
   output wb_in_type         ram_in,
   input  wb_out_type        ram_out
 );
@@ -42,9 +46,11 @@ module soc (
   localparam WDT    = 9;
   localparam DMA    = 10;
   localparam RAM    = 11;
-  localparam SLAVES = 12;
+  localparam DEBUG  = 12;
+  localparam SLAVES = 13;
 
   localparam logic [SLAVES-1:0][31:0] BASE = {
+    DEBUG_BASE,
     RAM_BASE,
     DMA_BASE,
     WDT_BASE,
@@ -60,12 +66,32 @@ module soc (
   };
 
   localparam logic [SLAVES-1:0][31:0] MASK = {
-    RAM_MASK, IO_MASK, IO_MASK, IO_MASK, IO_MASK, IO_MASK, IO_MASK, IO_MASK, IO_MASK, CLIC_MASK, CLINT_MASK, ROM_MASK
+    DEBUG_MASK,
+    RAM_MASK,
+    IO_MASK,
+    IO_MASK,
+    IO_MASK,
+    IO_MASK,
+    IO_MASK,
+    IO_MASK,
+    IO_MASK,
+    IO_MASK,
+    CLIC_MASK,
+    CLINT_MASK,
+    ROM_MASK
   };
 
   logic [0:0] system_reset;
   logic [0:0] system_clear;
   logic [0:0] wdt_reset;
+  logic [0:0] ndmreset;
+  logic [0:0] haltreq;
+
+  logic [ 0:0] dmi_valid;
+  logic [ 0:0] dmi_write;
+  logic [ 6:0] dmi_addr;
+  logic [31:0] dmi_wdata;
+  logic [31:0] dmi_rdata;
 
   mem_in_type imem0_in;
   mem_in_type imem1_in;
@@ -87,8 +113,8 @@ module soc (
   mem_out_type dtim0_out;
   mem_out_type dtim1_out;
 
-  wb_in_type  master_in [       0:1];
-  wb_out_type master_out[       0:1];
+  wb_in_type  master_in [       0:2];
+  wb_out_type master_out[       0:2];
   wb_in_type  bus_in;
   wb_out_type bus_out;
   wb_in_type  slave_in  [0:SLAVES-1];
@@ -101,8 +127,8 @@ module soc (
   logic [         63:0] mtime;
   logic [          2:0] dma_req;
 
-  assign system_reset = reset & ~wdt_reset;
-  assign system_clear = clear | wdt_reset;
+  assign system_reset = reset & ~wdt_reset & ~ndmreset;
+  assign system_clear = clear | wdt_reset | ndmreset;
 
   cpu cpu_comp (
     .reset    (system_reset),
@@ -119,7 +145,8 @@ module soc (
     .meip     (meip),
     .msip     (msip),
     .mtip     (mtip),
-    .mtime    (mtime)
+    .mtime    (mtime),
+    .haltreq  (haltreq)
   );
 
   bus bus_comp (
@@ -146,7 +173,9 @@ module soc (
     .wb_out   (master_out[0])
   );
 
-  wb_arbiter wb_arbiter_comp (
+  wb_arbiter #(
+    .N(3)
+  ) wb_arbiter_comp (
     .reset(system_reset),
     .clock(clock),
     .m_in (master_in),
@@ -319,6 +348,37 @@ module soc (
     .tim1_in (dtim1_in),
     .tim0_out(dtim0_out),
     .tim1_out(dtim1_out)
+  );
+
+  dtm dtm_comp (
+    .reset    (reset),
+    .clock    (clock),
+    .tck      (jtag_tck),
+    .tms      (jtag_tms),
+    .tdi      (jtag_tdi),
+    .tdo      (jtag_tdo),
+    .dmi_valid(dmi_valid),
+    .dmi_write(dmi_write),
+    .dmi_addr (dmi_addr),
+    .dmi_wdata(dmi_wdata),
+    .dmi_rdata(dmi_rdata)
+  );
+
+  dm dm_comp (
+    .reset     (reset),
+    .clock     (clock),
+    .hart_reset(system_reset),
+    .dmi_valid (dmi_valid),
+    .dmi_write (dmi_write),
+    .dmi_addr  (dmi_addr),
+    .dmi_wdata (dmi_wdata),
+    .dmi_rdata (dmi_rdata),
+    .haltreq   (haltreq),
+    .ndmreset  (ndmreset),
+    .wb_in     (slave_in[DEBUG]),
+    .wb_out    (slave_out[DEBUG]),
+    .sba_in    (master_in[2]),
+    .sba_out   (master_out[2])
   );
 
   assign ram_in         = slave_in[RAM];
