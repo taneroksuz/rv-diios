@@ -349,7 +349,7 @@ module dm (
 
     regno = v.command[11:0];
 
-    if (execute == 1 && v.cmderr == 0) begin
+    if (execute == 1 && r.cmderr == 0) begin
       if (v.command[31:24] != 0 || v.command[19] == 1 || (v.command[17] == 1 && v.command[22:20] != 2)) begin
         v.cmderr = 2;
       end

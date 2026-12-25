@@ -1,20 +1,21 @@
 import configure::*;
 import wires::*;
+import wishbone::*;
 
 module sdram_ctrl (
-  input  logic               reset,
-  input  logic               clock,
-  input  mem_in_type         sdram_in,
-  output mem_out_type        sdram_out,
-  output logic        [12:0] sdram_sa,
-  output logic        [ 1:0] sdram_ba,
-  output logic               sdram_cs_n,
-  output logic               sdram_cke,
-  output logic               sdram_ras_n,
-  output logic               sdram_cas_n,
-  output logic               sdram_we_n,
-  output logic        [ 3:0] sdram_dqm,
-  inout  wire         [31:0] sdram_dq
+  input  logic              reset,
+  input  logic              clock,
+  input  wb_in_type         sdram_in,
+  output wb_out_type        sdram_out,
+  output logic       [12:0] sdram_sa,
+  output logic       [ 1:0] sdram_ba,
+  output logic              sdram_cs_n,
+  output logic              sdram_cke,
+  output logic              sdram_ras_n,
+  output logic              sdram_cas_n,
+  output logic              sdram_we_n,
+  output logic       [ 3:0] sdram_dqm,
+  inout  wire        [31:0] sdram_dq
 );
   timeunit 1ns;
   timeprecision 1ps;
@@ -131,11 +132,11 @@ module sdram_ctrl (
       v.refresh_timer = r.refresh_timer - 1'b1;
     end
 
-    if (sdram_in.mem_valid == 1 && r.pending == 0) begin
-      v.addr    = sdram_in.mem_addr[ASIZE+1:2];
-      v.wdata   = sdram_in.mem_wdata;
-      v.wstrb   = sdram_in.mem_wstrb;
-      v.write   = |sdram_in.mem_wstrb;
+    if (sdram_in.cyc == 1 && sdram_in.stb == 1 && r.pending == 0) begin
+      v.addr    = sdram_in.adr[ASIZE+1:2];
+      v.wdata   = sdram_in.dat;
+      v.wstrb   = sdram_in.we ? sdram_in.sel : 4'h0;
+      v.write   = sdram_in.we & |sdram_in.sel;
       v.pending = 1;
     end
 
@@ -243,9 +244,10 @@ module sdram_ctrl (
 
     endcase
 
-    sdram_out.mem_ready = r.ready;
-    sdram_out.mem_error = 0;
-    sdram_out.mem_rdata = r.rdata;
+    sdram_out.ack   = r.ready;
+    sdram_out.err   = 0;
+    sdram_out.stall = 0;
+    sdram_out.dat   = r.rdata;
 
     sdram_sa    = r.sa;
     sdram_ba    = r.ba;
@@ -296,37 +298,22 @@ module sdram (
 
   logic [1:0] sdram_reset = 0;
 
-  mem_in_type  sdram_ctrl_in;
-  mem_out_type sdram_ctrl_out;
+  wb_in_type  sdram_ctrl_in;
+  wb_out_type sdram_ctrl_out;
 
   always_ff @(posedge sdram_clk) begin
     sdram_reset <= {sdram_reset[0], reset};
   end
 
-  mem_in_type  sdram_cdc_in;
-  mem_out_type sdram_cdc_out;
-
-  always_comb begin
-    sdram_cdc_in           = init_mem_in;
-    sdram_cdc_in.mem_valid = sdram_in.cyc & sdram_in.stb;
-    sdram_cdc_in.mem_addr  = sdram_in.adr;
-    sdram_cdc_in.mem_wdata = sdram_in.dat;
-    sdram_cdc_in.mem_wstrb = sdram_in.we ? sdram_in.sel : 4'h0;
-    sdram_out.ack          = sdram_cdc_out.mem_ready & ~sdram_cdc_out.mem_error;
-    sdram_out.err          = sdram_cdc_out.mem_ready & sdram_cdc_out.mem_error;
-    sdram_out.stall        = 0;
-    sdram_out.dat          = sdram_cdc_out.mem_rdata;
-  end
-
   cdc cdc_comp (
-    .src_clk    (clock),
-    .src_rstn   (reset),
-    .src_mem_in (sdram_cdc_in),
-    .src_mem_out(sdram_cdc_out),
-    .dst_clk    (sdram_clk),
-    .dst_rstn   (sdram_reset[1]),
-    .dst_mem_in (sdram_ctrl_in),
-    .dst_mem_out(sdram_ctrl_out)
+    .src_clk   (clock),
+    .src_rstn  (reset),
+    .src_wb_in (sdram_in),
+    .src_wb_out(sdram_out),
+    .dst_clk   (sdram_clk),
+    .dst_rstn  (sdram_reset[1]),
+    .dst_wb_in (sdram_ctrl_in),
+    .dst_wb_out(sdram_ctrl_out)
   );
 
   sdram_ctrl sdram_ctrl_comp (

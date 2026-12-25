@@ -173,48 +173,51 @@ module ddr2_phy (
   assign ddr2_odt   = odt_q;
 
   logic [ 2:0] wr_cnt;
-  logic [63:0] wr_data_q;
-  logic [ 7:0] wr_mask_q;
-  logic [15:0] beat_a;
-  logic [15:0] beat_b;
+  logic [ 2:0] wr_cnt_n;
+  logic [63:0] wr_data_q = 0;
+  logic [ 7:0] wr_mask_q = 8'hFF;
+  logic [15:0] beat_a = 0;
+  logic [15:0] beat_b = 0;
   logic [ 1:0] mask_a;
   logic [ 1:0] mask_b;
   logic        dq_oe;
   logic        dqs_oe;
   logic        dqs_tog;
 
-  always_ff @(posedge clock_mem) begin
-    if (reset_mem == 0) begin
-      wr_cnt    <= 0;
-      wr_data_q <= 0;
-      wr_mask_q <= 8'hFF;
-      beat_a    <= 0;
-      beat_b    <= 0;
-      mask_a    <= 2'b11;
-      mask_b    <= 2'b11;
+  always_comb begin
+    if (wr_start == 1) begin
+      wr_cnt_n = 3'd1;
+    end
+    else if (wr_cnt == 3'd5) begin
+      wr_cnt_n = 3'd0;
+    end
+    else if (wr_cnt != 3'd0) begin
+      wr_cnt_n = wr_cnt + 3'd1;
     end
     else begin
-      if (wr_start == 1) begin
-        wr_cnt    <= 3'd1;
-        wr_data_q <= wr_data;
-        wr_mask_q <= wr_mask;
-      end
-      else if (wr_cnt == 3'd5) begin
-        wr_cnt <= 3'd0;
-      end
-      else if (wr_cnt != 3'd0) begin
-        wr_cnt <= wr_cnt + 3'd1;
-      end
+      wr_cnt_n = wr_cnt;
+    end
+  end
 
+  always_ff @(posedge clock_mem) begin
+    if (reset_mem == 0) begin
+      wr_cnt  <= 0;
+      dqs_tog <= 0;
+      dqs_oe  <= 0;
+      dq_oe   <= 0;
+      mask_a  <= 2'b11;
+      mask_b  <= 2'b11;
+    end
+    else begin
+      wr_cnt  <= wr_cnt_n;
+      dqs_tog <= (wr_cnt_n == 3'd2) || (wr_cnt_n == 3'd3);
+      dqs_oe  <= (wr_cnt_n >= 3'd1) && (wr_cnt_n <= 3'd5);
+      dq_oe   <= (wr_cnt_n >= 3'd2) && (wr_cnt_n <= 3'd5);
       if (wr_cnt == 3'd1) begin
-        beat_a <= wr_data_q[63:48];
-        beat_b <= wr_data_q[47:32];
         mask_a <= wr_mask_q[7:6];
         mask_b <= wr_mask_q[5:4];
       end
       else if (wr_cnt == 3'd2) begin
-        beat_a <= wr_data_q[31:16];
-        beat_b <= wr_data_q[15:0];
         mask_a <= wr_mask_q[3:2];
         mask_b <= wr_mask_q[1:0];
       end
@@ -225,9 +228,20 @@ module ddr2_phy (
     end
   end
 
-  assign dqs_tog = (wr_cnt == 3'd2) || (wr_cnt == 3'd3);
-  assign dqs_oe  = (wr_cnt >= 3'd1) && (wr_cnt <= 3'd5);
-  assign dq_oe   = (wr_cnt >= 3'd2) && (wr_cnt <= 3'd5);
+  always_ff @(posedge clock_mem) begin
+    if (wr_start == 1) begin
+      wr_data_q <= wr_data;
+      wr_mask_q <= wr_mask;
+    end
+    if (wr_cnt == 3'd1) begin
+      beat_a <= wr_data_q[63:48];
+      beat_b <= wr_data_q[47:32];
+    end
+    else if (wr_cnt == 3'd2) begin
+      beat_a <= wr_data_q[31:16];
+      beat_b <= wr_data_q[15:0];
+    end
+  end
 
   logic ck_out;
 
@@ -367,26 +381,27 @@ endmodule
 
 import configure::*;
 import wires::*;
+import wishbone::*;
 
 module ddr2_ctrl (
-  input  logic               reset,
-  input  logic               clock,
-  input  mem_in_type         ddr2_in,
-  output mem_out_type        ddr2_out,
-  output logic               ddr2_ready,
-  output logic        [12:0] cmd_addr,
-  output logic        [ 2:0] cmd_ba,
-  output logic               cmd_cs_n,
-  output logic               cmd_ras_n,
-  output logic               cmd_cas_n,
-  output logic               cmd_we_n,
-  output logic               cmd_cke,
-  output logic        [63:0] wr_data,
-  output logic        [ 7:0] wr_mask,
-  output logic               wr_start,
-  input  logic        [63:0] rd_data,
-  output logic               phase_step,
-  input  logic               phase_done
+  input  logic              reset,
+  input  logic              clock,
+  input  wb_in_type         ddr2_in,
+  output wb_out_type        ddr2_out,
+  output logic              ddr2_ready,
+  output logic       [12:0] cmd_addr,
+  output logic       [ 2:0] cmd_ba,
+  output logic              cmd_cs_n,
+  output logic              cmd_ras_n,
+  output logic              cmd_cas_n,
+  output logic              cmd_we_n,
+  output logic              cmd_cke,
+  output logic       [63:0] wr_data,
+  output logic       [ 7:0] wr_mask,
+  output logic              wr_start,
+  input  logic       [63:0] rd_data,
+  output logic              phase_step,
+  input  logic              phase_done
 );
   timeunit 1ns;
   timeprecision 1ps;
@@ -522,9 +537,15 @@ module ddr2_ctrl (
 
   reg_type r, rin, v;
 
+  logic [26:0] access_addr;
+  logic [ 0:0] access_write;
+
   always_comb begin
 
     v = r;
+
+    access_addr  = r.train ? TRAIN_ADDR : r.addr;
+    access_write = r.train ? r.tstate == T_READ : r.write;
 
     v.cmd_cs_n   = 0;
     v.cmd_ras_n  = 1;
@@ -547,11 +568,11 @@ module ddr2_ctrl (
       v.refresh_timer = r.refresh_timer - 1'b1;
     end
 
-    if (ddr2_in.mem_valid == 1 && r.pending == 0) begin
-      v.addr    = ddr2_in.mem_addr[26:0];
-      v.wdata   = ddr2_in.mem_wdata;
-      v.wstrb   = ddr2_in.mem_wstrb;
-      v.write   = |ddr2_in.mem_wstrb;
+    if (ddr2_in.cyc == 1 && ddr2_in.stb == 1 && r.pending == 0) begin
+      v.addr    = ddr2_in.adr[26:0];
+      v.wdata   = ddr2_in.dat;
+      v.wstrb   = ddr2_in.we ? ddr2_in.sel : 4'h0;
+      v.write   = ddr2_in.we & |ddr2_in.sel;
       v.pending = 1;
     end
 
@@ -668,10 +689,8 @@ module ddr2_ctrl (
           case (r.tstate)
 
             T_WRITE: begin
-              v.addr    = TRAIN_ADDR;
               v.wr_data = TRAIN_DATA;
               v.wr_mask = 8'h00;
-              v.write   = 1;
               v.train   = 1;
               v.delay   = SC_RCD - 1;
               v.state   = S_ACT;
@@ -679,8 +698,6 @@ module ddr2_ctrl (
             end
 
             T_READ: begin
-              v.addr      = TRAIN_ADDR;
-              v.write     = 0;
               v.train     = 1;
               v.rd_offset = RD_BASE + {2'b00, r.offset};
               v.delay     = SC_RCD - 1;
@@ -776,8 +793,8 @@ module ddr2_ctrl (
       end
 
       S_ACT: begin
-        v.cmd_addr  = r.addr[26:14];
-        v.cmd_ba    = r.addr[13:11];
+        v.cmd_addr  = access_addr[26:14];
+        v.cmd_ba    = access_addr[13:11];
         v.cmd_ras_n = 0;
         v.state     = S_RW;
       end
@@ -787,11 +804,11 @@ module ddr2_ctrl (
           v.delay = r.delay - 1'b1;
         end
         else begin
-          v.cmd_addr  = {2'b00, 1'b1, r.addr[10:3], 2'b00};
-          v.cmd_ba    = r.addr[13:11];
+          v.cmd_addr  = {2'b00, 1'b1, access_addr[10:3], 2'b00};
+          v.cmd_ba    = access_addr[13:11];
           v.cmd_cas_n = 0;
           v.rd_timer  = 0;
-          if (r.write == 1) begin
+          if (access_write == 1) begin
             v.cmd_we_n = 0;
             v.wr_start = 1;
             v.reading  = 0;
@@ -832,9 +849,10 @@ module ddr2_ctrl (
 
     endcase
 
-    ddr2_out.mem_ready = r.ready;
-    ddr2_out.mem_error = 0;
-    ddr2_out.mem_rdata = r.rdata;
+    ddr2_out.ack   = r.ready;
+    ddr2_out.err   = 0;
+    ddr2_out.stall = 0;
+    ddr2_out.dat   = r.rdata;
 
     ddr2_ready = r.train_ok;
 
@@ -897,8 +915,16 @@ module ddr2 (
   logic clock_mem;
   logic reset_mem;
 
-  mem_in_type  ddr2_ctrl_in;
-  mem_out_type ddr2_ctrl_out;
+  (* keep = "true" *)logic reset_ctrl = 0;
+  (* keep = "true" *)logic reset_cdc = 0;
+
+  always_ff @(posedge clock_mem) begin
+    reset_ctrl <= reset_mem;
+    reset_cdc  <= reset_mem;
+  end
+
+  wb_in_type  ddr2_ctrl_in;
+  wb_out_type ddr2_ctrl_out;
 
   logic [12:0] cmd_addr;
   logic [ 2:0] cmd_ba;
@@ -914,34 +940,19 @@ module ddr2 (
   logic        phase_step;
   logic        phase_done;
 
-  mem_in_type  ddr2_cdc_in;
-  mem_out_type ddr2_cdc_out;
-
-  always_comb begin
-    ddr2_cdc_in           = init_mem_in;
-    ddr2_cdc_in.mem_valid = ddr2_in.cyc & ddr2_in.stb;
-    ddr2_cdc_in.mem_addr  = ddr2_in.adr;
-    ddr2_cdc_in.mem_wdata = ddr2_in.dat;
-    ddr2_cdc_in.mem_wstrb = ddr2_in.we ? ddr2_in.sel : 4'h0;
-    ddr2_out.ack          = ddr2_cdc_out.mem_ready & ~ddr2_cdc_out.mem_error;
-    ddr2_out.err          = ddr2_cdc_out.mem_ready & ddr2_cdc_out.mem_error;
-    ddr2_out.stall        = 0;
-    ddr2_out.dat          = ddr2_cdc_out.mem_rdata;
-  end
-
   cdc cdc_comp (
-    .src_clk    (clock_cpu),
-    .src_rstn   (reset_cpu),
-    .src_mem_in (ddr2_cdc_in),
-    .src_mem_out(ddr2_cdc_out),
-    .dst_clk    (clock_mem),
-    .dst_rstn   (reset_mem),
-    .dst_mem_in (ddr2_ctrl_in),
-    .dst_mem_out(ddr2_ctrl_out)
+    .src_clk   (clock_cpu),
+    .src_rstn  (reset_cpu),
+    .src_wb_in (ddr2_in),
+    .src_wb_out(ddr2_out),
+    .dst_clk   (clock_mem),
+    .dst_rstn  (reset_cdc),
+    .dst_wb_in (ddr2_ctrl_in),
+    .dst_wb_out(ddr2_ctrl_out)
   );
 
   ddr2_ctrl ddr2_ctrl_comp (
-    .reset     (reset_mem),
+    .reset     (reset_ctrl),
     .clock     (clock_mem),
     .ddr2_in   (ddr2_ctrl_in),
     .ddr2_out  (ddr2_ctrl_out),
