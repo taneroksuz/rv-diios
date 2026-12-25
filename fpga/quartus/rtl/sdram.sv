@@ -300,12 +300,7 @@ module sdram (
   mem_out_type sdram_ctrl_out;
 
   always_ff @(posedge sdram_clk) begin
-    if (reset == 0) begin
-      sdram_reset <= 2'b00;
-    end
-    else begin
-      sdram_reset <= {sdram_reset[0], 1'b1};
-    end
+    sdram_reset <= {sdram_reset[0], reset};
   end
 
   mem_in_type  sdram_cdc_in;

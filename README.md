@@ -397,12 +397,17 @@ writes ITIM and DTIM through the program buffer, its default.
 | Signal | Nexys 4 DDR | DE23-Lite |
 |--------|-------------|-----------|
 | UART0 (boot) | USB-UART | USB-UART |
-| UART1 (console) | Pmod JA: 2 TX, 3 RX (Pmod USBUART pinout) | GPIO header: `GPIO_D[0]` TX, `GPIO_D[1]` RX |
-| SPI | Pmod JB: 1 SS, 2 MOSI, 3 MISO, 4 SCLK | GPIO header: `GPIO_D[2]` SS, `[3]` MOSI, `[4]` MISO, `[5]` SCLK |
-| I2C | Pmod JC: 3 SCL, 4 SDA, internal pull-ups | on-board I2C bus of the HDMI transmitter and the ADC (`FPGA_I2C_SCL`, `FPGA_I2C_SDA`) |
-| PWM 0-3 | Pmod JD 1-4 | GPIO header: `GPIO_D[6]` to `GPIO_D[9]` |
-| GPIO 0-15 | Pmod JB 7-10 (0-3), JC 7-10 (4-7), JD 7-10 (8-11), JXADC 1-4 (12-15) | GPIO header: `GPIO_D[14]` to `GPIO_D[29]` |
-| JTAG (debug) | Pmod JA: 7 TCK, 8 TMS, 9 TDI, 10 TDO | GPIO header: `GPIO_D[10]` TCK, `[11]` TMS, `[12]` TDI, `[13]` TDO |
+| UART1 (console) | Pmod JA: 1 TX, 2 RX | GPIO header: `GPIO_D[0]` TX, `[1]` RX |
+| SPI | Pmod JA: 3 SS, 4 MOSI, 7 MISO, 8 SCLK | GPIO header: `GPIO_D[2]` SS, `[3]` MOSI, `[4]` MISO, `[5]` SCLK |
+| I2C | Pmod JA: 9 SCL, 10 SDA | GPIO header: `GPIO_D[6]` SCL, `[7]` SDA |
+| GPIO 0-15 | Pmod JB 1-4, 7-10 (0-7), JC 1-4, 7-10 (8-15) | GPIO header: `GPIO_D[8]` to `GPIO_D[23]` |
+| PWM 0-3 | Pmod JD 1-4 | GPIO header: `GPIO_D[24]` to `GPIO_D[27]` |
+| JTAG (debug) | Pmod JD: 7 TCK, 8 TMS, 9 TDI, 10 TDO | GPIO header: `GPIO_D[28]` TCK, `[29]` TMS, `[30]` TDI, `[31]` TDO |
+
+The peripherals use only the general-purpose Pmod and GPIO header pins, in the
+order of their addresses in the memory map. I2C SCL and SDA are open drain
+with the weak internal pull-ups of the FPGA; add external pull-ups (for
+example 4.7 kΩ to 3.3 V) for faster buses or longer wires.
 
 The top-level ports in `fpga/<tool>/rtl/top.sv` and the constraint files use
 the port names of the SoC (`uart1_tx`, `spi_sclk`, `i2c_scl`, `gpio[0]`,
@@ -434,23 +439,23 @@ Utilization after place and route with `fpga/<tool>/synthesis.tcl` (CPU at
 25 MHz). "Whole design" includes the SoC (bus, CLIC, CLINT, peripherals, debug module, ROM, TIM) and
 the external memory controller; "CPU" is the core alone (`soc_comp/cpu_comp`).
 
-Digilent Nexys 4 DDR (xc7a100tcsg324-1), Vivado 2026.1, worst setup slack 0.485 ns:
+Digilent Nexys 4 DDR (xc7a100tcsg324-1), Vivado 2026.1, worst setup slack 1.228 ns:
 
 | Resource | Whole design | CPU | Device |
 |----------|-------------:|----:|-------:|
-| LUTs | 12,748 | 9,492 | 63,400 |
-| LUTs as memory | 654 | 654 | 19,000 |
-| Registers (FFs) | 7,643 | 4,163 | 126,800 |
+| LUTs | 12,725 | 9,481 | 63,400 |
+| LUTs as memory | 652 | 652 | 19,000 |
+| Registers (FFs) | 7,649 | 4,165 | 126,800 |
 | Block RAM (36 Kb tiles) | 67.5 | 3 | 135 |
 | DSP48E1 | 4 | 4 | 240 |
 
-Terasic DE23-Lite (A3CZ135BB18AE7S), Quartus Prime Pro 26.3, worst setup slack 1.131 ns:
+Terasic DE23-Lite (A3CZ135BB18AE7S), Quartus Prime Pro 26.3, worst setup slack 5.023 ns:
 
 | Resource | Whole design | CPU | Device |
 |----------|-------------:|----:|-------:|
-| ALMs | 11,163 | 7,635 | 45,800 |
-| ALUTs | 16,400 | 11,429 | – |
-| Registers | 10,496 | 7,388 | – |
-| M20K blocks | 134 | 6 | 353 |
-| Block memory bits | 2,158,592 | 61,440 | 7,229,440 |
+| ALMs | 10,669 | 7,176 | 45,800 |
+| ALUTs | 16,437 | 11,474 | – |
+| Registers | 9,730 | 6,620 | – |
+| M20K blocks | 141 | 13 | 353 |
+| Block memory bits | 2,159,628 | 62,476 | 7,229,440 |
 | DSP blocks | 2 | 2 | 184 |

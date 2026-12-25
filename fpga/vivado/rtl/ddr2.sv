@@ -45,6 +45,9 @@ module ddr2_phy (
   logic clock_dqs;
   logic clock_cap;
   logic locked;
+  logic phase_step_q = 0;
+  logic phase_done_d;
+  logic phase_done_q = 0;
 
   MMCME2_ADV #(
     .BANDWIDTH          ("OPTIMIZED"),
@@ -93,9 +96,9 @@ module ddr2_phy (
     .DO          (),
     .DRDY        (),
     .PSCLK       (clock_mem),
-    .PSEN        (phase_step),
+    .PSEN        (phase_step_q),
     .PSINCDEC    (1'b1),
-    .PSDONE      (phase_done),
+    .PSDONE      (phase_done_d),
     .LOCKED      (locked),
     .PWRDWN      (1'b0),
     .RST         (~reset)
@@ -134,36 +137,30 @@ module ddr2_phy (
 
   assign reset_mem = reset_sync[1];
 
-  (* IOB = "TRUE" *)logic [12:0] addr_q;
-  (* IOB = "TRUE" *)logic [ 2:0] ba_q;
-  (* IOB = "TRUE" *)logic [ 0:0] cs_n_q;
-  (* IOB = "TRUE" *)logic [ 0:0] ras_n_q;
-  (* IOB = "TRUE" *)logic [ 0:0] cas_n_q;
-  (* IOB = "TRUE" *)logic [ 0:0] we_n_q;
-  (* IOB = "TRUE" *)logic [ 0:0] cke_q;
-  (* IOB = "TRUE" *)logic [ 0:0] odt_q;
+  always_ff @(posedge clock_mem) begin
+    phase_step_q <= phase_step;
+    phase_done_q <= phase_done_d;
+  end
+
+  assign phase_done = phase_done_q;
+
+  (* IOB = "TRUE" *)logic [12:0] addr_q = 0;
+  (* IOB = "TRUE" *)logic [ 2:0] ba_q = 0;
+  (* IOB = "TRUE" *)logic [ 0:0] cs_n_q = 1;
+  (* IOB = "TRUE" *)logic [ 0:0] ras_n_q = 1;
+  (* IOB = "TRUE" *)logic [ 0:0] cas_n_q = 1;
+  (* IOB = "TRUE" *)logic [ 0:0] we_n_q = 1;
+  (* IOB = "TRUE" *)logic [ 0:0] cke_q = 0;
+  (* IOB = "TRUE" *)logic [ 0:0] odt_q = 0;
 
   always_ff @(posedge clock_mem) begin
-    if (reset_mem == 0) begin
-      addr_q  <= 0;
-      ba_q    <= 0;
-      cs_n_q  <= 1;
-      ras_n_q <= 1;
-      cas_n_q <= 1;
-      we_n_q  <= 1;
-      cke_q   <= 0;
-      odt_q   <= 0;
-    end
-    else begin
-      addr_q  <= cmd_addr;
-      ba_q    <= cmd_ba;
-      cs_n_q  <= cmd_cs_n;
-      ras_n_q <= cmd_ras_n;
-      cas_n_q <= cmd_cas_n;
-      we_n_q  <= cmd_we_n;
-      cke_q   <= cmd_cke;
-      odt_q   <= 0;
-    end
+    addr_q  <= cmd_addr;
+    ba_q    <= cmd_ba;
+    cs_n_q  <= cmd_cs_n;
+    ras_n_q <= cmd_ras_n;
+    cas_n_q <= cmd_cas_n;
+    we_n_q  <= cmd_we_n;
+    cke_q   <= cmd_cke;
   end
 
   assign ddr2_addr  = addr_q;

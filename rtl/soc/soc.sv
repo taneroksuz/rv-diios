@@ -127,8 +127,10 @@ module soc (
   logic [         63:0] mtime;
   logic [          2:0] dma_req;
 
-  assign system_reset = reset & ~wdt_reset & ~ndmreset;
-  assign system_clear = clear | wdt_reset | ndmreset;
+  always_ff @(posedge clock) begin
+    system_reset <= reset & ~wdt_reset & ~ndmreset;
+    system_clear <= clear | wdt_reset | ndmreset;
+  end
 
   cpu cpu_comp (
     .reset    (system_reset),

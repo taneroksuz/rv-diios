@@ -122,9 +122,10 @@ module hazard_ctrl (
     instr0 = init_instruction;
     instr1 = init_instruction;
 
+    hazard_reg_in.raddr0 = r.rid[DEPTH:1] + DEPTH'(r.rid[0]);
+    hazard_reg_in.raddr1 = r.rid[DEPTH:1];
+
     if (v.rid[0] == 0) begin
-      hazard_reg_in.raddr0 = v.rid[DEPTH:1];
-      hazard_reg_in.raddr1 = v.rid[DEPTH:1];
       if (v.wid == v.rid[DEPTH:1]) begin
         instr0 = wdata0;
         instr1 = wdata1;
@@ -135,8 +136,6 @@ module hazard_ctrl (
       end
     end
     else begin
-      hazard_reg_in.raddr0 = v.rid[DEPTH:1] + ONE;
-      hazard_reg_in.raddr1 = v.rid[DEPTH:1];
       if (v.wid == v.rid[DEPTH:1]) begin
         instr0 = wdata0;
         instr1 = wdata1;

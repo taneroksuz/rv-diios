@@ -15,7 +15,7 @@ set_location_assignment PIN_BH10 -to uart0_rx
 set_location_assignment PIN_J1   -to uart0_tx
 
 #============================================================
-# UART1 (GPIO_D[0..1], console)
+# UART1 (GPIO_D[0..1])
 #============================================================
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to uart1_tx
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to uart1_rx
@@ -35,42 +35,17 @@ set_location_assignment PIN_W9   -to spi_miso
 set_location_assignment PIN_K7   -to spi_sclk
 
 #============================================================
-# I2C (FPGA_I2C_SCL, FPGA_I2C_SDA)
+# I2C (GPIO_D[6..7])
 #============================================================
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to i2c_scl
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to i2c_sda
-set_location_assignment PIN_M2   -to i2c_scl
-set_location_assignment PIN_N2   -to i2c_sda
+set_location_assignment PIN_F7   -to i2c_scl
+set_location_assignment PIN_H7   -to i2c_sda
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to i2c_scl
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to i2c_sda
 
 #============================================================
-# PWM (GPIO_D[6..9])
-#============================================================
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[0]
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[1]
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[2]
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[3]
-set_location_assignment PIN_F7   -to pwm_o[0]
-set_location_assignment PIN_H7   -to pwm_o[1]
-set_location_assignment PIN_B8   -to pwm_o[2]
-set_location_assignment PIN_B5   -to pwm_o[3]
-
-#============================================================
-# JTAG (GPIO_D[10..13])
-#============================================================
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tck
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tms
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tdi
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tdo
-set_location_assignment PIN_K10  -to jtag_tck
-set_location_assignment PIN_F10  -to jtag_tms
-set_location_assignment PIN_F13  -to jtag_tdi
-set_location_assignment PIN_D10  -to jtag_tdo
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to jtag_tck
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to jtag_tms
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to jtag_tdi
-
-#============================================================
-# GPIO (GPIO_D[14..29])
+# GPIO (GPIO_D[8..23])
 #============================================================
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to gpio[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to gpio[1]
@@ -88,22 +63,49 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to gpio[12]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to gpio[13]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to gpio[14]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to gpio[15]
-set_location_assignment PIN_K13  -to gpio[0]
-set_location_assignment PIN_H13  -to gpio[1]
-set_location_assignment PIN_U9   -to gpio[2]
-set_location_assignment PIN_D3   -to gpio[3]
-set_location_assignment PIN_B11  -to gpio[4]
-set_location_assignment PIN_A9   -to gpio[5]
-set_location_assignment PIN_B14  -to gpio[6]
-set_location_assignment PIN_A11  -to gpio[7]
-set_location_assignment PIN_U12  -to gpio[8]
-set_location_assignment PIN_A14  -to gpio[9]
-set_location_assignment PIN_B19  -to gpio[10]
-set_location_assignment PIN_B16  -to gpio[11]
-set_location_assignment PIN_F18  -to gpio[12]
-set_location_assignment PIN_P9   -to gpio[13]
-set_location_assignment PIN_F26  -to gpio[14]
-set_location_assignment PIN_D26  -to gpio[15]
+set_location_assignment PIN_B8   -to gpio[0]
+set_location_assignment PIN_B5   -to gpio[1]
+set_location_assignment PIN_K10  -to gpio[2]
+set_location_assignment PIN_F10  -to gpio[3]
+set_location_assignment PIN_F13  -to gpio[4]
+set_location_assignment PIN_D10  -to gpio[5]
+set_location_assignment PIN_K13  -to gpio[6]
+set_location_assignment PIN_H13  -to gpio[7]
+set_location_assignment PIN_U9   -to gpio[8]
+set_location_assignment PIN_D3   -to gpio[9]
+set_location_assignment PIN_B11  -to gpio[10]
+set_location_assignment PIN_A9   -to gpio[11]
+set_location_assignment PIN_B14  -to gpio[12]
+set_location_assignment PIN_A11  -to gpio[13]
+set_location_assignment PIN_U12  -to gpio[14]
+set_location_assignment PIN_A14  -to gpio[15]
+
+#============================================================
+# PWM (GPIO_D[24..27])
+#============================================================
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to pwm_o[3]
+set_location_assignment PIN_B19  -to pwm_o[0]
+set_location_assignment PIN_B16  -to pwm_o[1]
+set_location_assignment PIN_F18  -to pwm_o[2]
+set_location_assignment PIN_P9   -to pwm_o[3]
+
+#============================================================
+# JTAG (GPIO_D[28..31])
+#============================================================
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tck
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tms
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tdi
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to jtag_tdo
+set_location_assignment PIN_F26  -to jtag_tck
+set_location_assignment PIN_D26  -to jtag_tms
+set_location_assignment PIN_K21  -to jtag_tdi
+set_location_assignment PIN_F21  -to jtag_tdo
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to jtag_tck
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to jtag_tms
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to jtag_tdi
 
 #============================================================
 # SDRAM
