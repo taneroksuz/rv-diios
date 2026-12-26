@@ -32,6 +32,88 @@ A 6-stage dual-issue in-order superscalar RV32IMCB processor with a small SoC fo
 - Watchdog timer, single-channel DMA controller
 - RISC-V debug module (Debug Specification 1.0) with a JTAG port for OpenOCD and GDB
 
+## Pipeline
+
+```text
+  +--------------------------------------------------------------------------------------+
+  | next PC: trap -> mtvec, mret -> mepc, mispredicted branch/jump -> correct address,   |
+  |          fence -> next instruction, predicted taken -> BTB target, otherwise PC + 8  |
+  +--------------------------------------------------------------------------------------+
+    |
+    | 2 x 32-bit instruction read (PC, PC + 4) on 2 instruction ports
+    v
++=========================================== STAGE 1: FETCH ===========================================+
+| +---------------------------------------+    +-------------------------------------------------+     |
+| | instruction buffer                    |    | BTAC: BTB (512 entries) + bimodal BHT (1024 x   |     |
+| | 16-bit parcels, aligns compressed and |--->| 2-bit counters), looked up with the PCs leaving |     |
+| | 32-bit instructions, up to 2 a cycle  |    | the buffer; predicted taken redirects next PC   |     |
+| +---------------------------------------+    +-------------------------------------------------+     |
+|     | instruction 0, instruction 1                                                                   |
++======================================================================================================+
+    |
+    v
++========================================== STAGE 2: DECODE ===========================================+
+| +---------------------------------------------+  +---------------------------------------------+     |
+| | lane 0: base decoder (32-bit instructions)  |  | lane 1: base decoder (32-bit instructions)  |     |
+| |         + compressed decoder (16-bit)       |  |         + compressed decoder (16-bit)       |     |
+| +---------------------------------------------+  +---------------------------------------------+     |
++======================================================================================================+
+    |
+    v
++=========================================== STAGE 3: ISSUE ===========================================+
+| +----------------------------------------------------------------------------------------------+     |
+| | hazard queue (2 x 4 entries) pairs the instructions; it issues only one when lane 1 reads    |     |
+| | the result of lane 0, or for fence, mret, wfi, CSR access, a load + store pair, two          |     |
+| | multiplications, two divisions or debug single step                                          |     |
+| +----------------------------------------------------------------------------------------------+     |
+|                                                |                                                     |
+|                                                v                                                     |
+| +----------------------------------------------------------------------------------------------+     |
+| | register file read (4 ports) + CSR read + forwarding from execute and memory (both lanes)    |     |
+| | BTAC prediction attached; stall on load-use (load in execute) or CSR write in flight         |     |
+| +----------------------------------------------------------------------------------------------+     |
++======================================================================================================+
+    |
+    v
++========================================== STAGE 4: EXECUTE ==========================================+
+| +-------------------------------------+  +-------------------------------------+                     |
+| | lane 0: ALU (base, Zba, Zbs, Zbb    |  | lane 1: ALU (base, Zba, Zbs, Zbb    |                     |
+| |         logic/min/max/rotate,       |  |         logic/min/max/rotate,       |                     |
+| |         branch compare)             |  |         branch compare)             |                     |
+| |         bit ALU (clz, ctz, cpop,    |  |         bit ALU (clz, ctz, cpop,    |                     |
+| |         orc.b, rev8, sext, zext.h)  |  |         orc.b, rev8, sext, zext.h)  |                     |
+| |         AGU                         |  |         AGU                         |                     |
+| +-------------------------------------+  +-------------------------------------+                     |
+| +-------------------------------------------------------------------------------+                    |
+| | shared: multiplier (single cycle), divider (iterative, stalls), CSR ALU       |                    |
+| +-------------------------------------------------------------------------------+                    |
+| branch/jump resolution -> BTAC update; misprediction redirects next PC and flushes decode and issue  |
+|                                                                                                      |
+|     | results                                         | load/store requests on 2 data ports          |
++======================================================================================================+
+    |                                                 |
+    v                                                 v
++========================================== STAGE 5: MEMORY ===========================================+
+| +----------------------------------+  +----------------------------------------------------------+   |
+| | LSU 0, LSU 1: load data align,   |->| register file write (2 ports), forwarding to issue,      |   |
+| | extend; wait for the data ports  |  | CSR write, exceptions, interrupts -> trap / mret,        |   |
+| +----------------------------------+  | fence -> refetch next instruction                        |   |
+|                                       +----------------------------------------------------------+   |
++======================================================================================================+
+    |
+    v
++========================================= STAGE 6: WRITEBACK =========================================+
+| final pipeline register                                                                              |
++======================================================================================================+
+```
+
+- Branches and jumps are predicted in fetch and resolved in execute. A misprediction restarts fetch
+  at the correct address and flushes decode and issue.
+- The results of execute and memory are forwarded to issue for both lanes. An instruction that
+  needs the data of a load in execute waits in issue until the load reaches memory.
+- The register file and the CSRs are written at the end of the memory stage; writeback only holds
+  the last pipeline register.
+
 ## Repository layout
 
 ```
