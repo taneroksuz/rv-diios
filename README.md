@@ -8,7 +8,7 @@ A 6-stage dual-issue in-order superscalar RV32IMCB processor with a small SoC fo
 |------|----------|-----|-------------:|----------:|-------------------:|
 | [rv-siios](https://github.com/taneroksuz/rv-siios) | 2-stage, single-issue, in-order | RV32IMC | 3.709 | 1.513 | 2,878 |
 | **rv-diios** | 6-stage, dual-issue, in-order | RV32IMCB | **5.453** | **2.230** | 9,479 |
-| [rv-qiooos](https://github.com/taneroksuz/rv-qiooos) | 8-stage, quad-issue, out-of-order | RV32IMCB | 6.384 | 2.373 | 45,092 |
+| [rv-qiooos](https://github.com/taneroksuz/rv-qiooos) | 7-stage, quad-issue, out-of-order | RV32IMCB | 6.384 | 2.373 | 45,092 |
 
 - Runs on Digilent Nexys 4 DDR (Artix-7) and Terasic DE23-Lite (Agilex 3), with SoC, Wishbone bus, CLIC, debug module (JTAG, OpenOCD, GDB) and FreeRTOS
 - Verified with riscv-tests, CoreMark, Dhrystone and FreeRTOS in Verilator; details in [Results](#results) and [FPGA resources](#fpga-resources)
